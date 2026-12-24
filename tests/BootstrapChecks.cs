@@ -35,10 +35,13 @@ internal static class BootstrapChecks
                 Assert((string)command.GetValue("")==Command(editor) && notifications==1,"orphaned choice repaired");
                 Assert((string)choice.GetValue("ProgId")=="Applications\\sublime_text.exe","preserve choice");
                 Assert(repair.Offer(editor)==null,"working registration");
+                repair.SystemCommand=()=>(string)command.GetValue("");
+                Assert(repair.CanEnableLauncher(editor),"allow opt-in for current editor");
                 foreach(string custom in new[]{Command(missing)+" -n",Command(Path.Combine(temp,"other.exe")),
                     Command(Path.Combine(temp,@"unrelated\MirageOpen.exe"))}){
                     command.SetValue("",custom);
                     Assert(repair.Offer(editor)==null,"preserve custom command");
+                    Assert(!repair.CanEnableLauncher(editor),"no opt-in for custom command");
                 }
                 command.SetValue("",Command(missing));
                 offer=repair.Offer(editor);
@@ -89,7 +92,14 @@ internal static class BootstrapChecks
         Assert(last==100 && File.Exists(profile.Editor),"editor");
         FileOpeningChecks(temp,profile.Editor);
         Assert(Bootstrap.Matches(pc,Bootstrap.ManagerHash),"Package Control");
-        Assert(File.Exists(Path.Combine(profile.Programs,"Sublime Text (Mirage).lnk")),"shortcut");
+        string link=Path.Combine(profile.Programs,"Sublime Text (Mirage).lnk");
+        Assert(File.Exists(link) && File.Exists(profile.Starter) && profile.LaunchPath==profile.Starter,"startup helper");
+        Type shell=Type.GetTypeFromProgID("WScript.Shell",true);
+        Func<string> target=()=>{
+            var shortcut=shell.InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,Activator.CreateInstance(shell),new object[]{link});
+            return (string)shortcut.GetType().InvokeMember("TargetPath",System.Reflection.BindingFlags.GetProperty,null,shortcut,null);
+        };
+        Assert(target()==profile.Starter,"shortcut waits for the frame");
         Assert(!Bootstrap.Matches(pc,Bootstrap.EditorHash),"negative digest check");
         var reopened=new Profile{LocationFile=profile.LocationFile,IsRunning=()=>false};
         reopened.Scan();
@@ -98,6 +108,7 @@ internal static class BootstrapChecks
         profile.Programs=Path.Combine(temp,"Shortcuts");
         Assert(profile.Installed && !profile.MissingManager,"installed");
         Bootstrap.Install(profile,"uninstall",(n,t)=>{});
+        Assert(target()==profile.Editor && !File.Exists(profile.Starter),"shortcut restored");
         Assert(File.Exists(pc) && File.Exists(profile.Editor),"preserve editor and manager");
         profile.Scan();
         Assert(!profile.Installed && profile.Need==Requirement.Ready && profile.Root==Path.GetDirectoryName(Path.GetDirectoryName(pc)),"reuse after restore");
@@ -125,6 +136,7 @@ internal static class BootstrapChecks
         var timestamp=File.GetLastWriteTimeUtc(pc);
         Bootstrap.Install(profile,"appearance",(n,t)=>{});
         Assert(timestamp==File.GetLastWriteTimeUtc(pc),"existing manager changed");
+        Assert(target()==profile.Starter && profile.LaunchPath==profile.Starter,"shortcut on reinstall");
         Console.WriteLine("Fresh, restore, manager-only and reuse passed: "+profile.Editor);
     }
 }

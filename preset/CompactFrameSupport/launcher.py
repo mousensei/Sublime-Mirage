@@ -83,7 +83,7 @@ def editor_icon(editor):
         k.FreeLibrary(module)
 
 
-def build(editor, output):
+def build(editor, output, installed_editor=None):
     compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     template = Path(__file__).with_name("MirageOpen.cs").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as tmp:
@@ -91,7 +91,7 @@ def build(editor, output):
         source = folder / "MirageOpen.cs"
         icon = folder / "editor.ico"
         template = template.replace("__MIRAGE_SHA256__", hashlib.sha256(editor.read_bytes()).hexdigest())
-        source.write_text(template.replace("__MIRAGE_EDITOR__", str(editor)), encoding="utf-8")
+        source.write_text(template.replace("__MIRAGE_EDITOR__", str(installed_editor or editor)), encoding="utf-8")
         expected = editor_icon(editor)
         icon.write_bytes(expected)
         subprocess.run(

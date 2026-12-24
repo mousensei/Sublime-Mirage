@@ -40,7 +40,7 @@ namespace MirageSetup
             Uri uri=new Uri(url);
             for(int redirect=0;redirect<5 && Allowed(uri);redirect++){
                 var request=(HttpWebRequest)WebRequest.Create(uri);
-                request.UserAgent="Sublime-Mirage-Setup/1.6";
+                request.UserAgent="Sublime-Mirage-Setup/1.7";
                 request.AllowAutoRedirect=false;
                 request.Timeout=30000;
                 request.ReadWriteTimeout=30000;
@@ -102,27 +102,44 @@ namespace MirageSetup
                 throw new InvalidDataException("无法验证 Sublime Text 便携版。");
         }
 
-        static void Shortcut(string program,string directory)
+        static void Shortcut(Profile plan,bool fresh,bool restore=false)
         {
-            Directory.CreateDirectory(directory);
-            var link=Path.Combine(directory,Profile.PortableName+".lnk");
-            // Preserve existing shortcuts when the user installs another copy.
-            for(int i=2;File.Exists(link);i++)
-                link=Path.Combine(directory,Profile.PortableName+" ("+i+").lnk");
+            string directory=plan.Programs;
+            if(plan.Editor==null || (!fresh && !Directory.Exists(directory)))return;
+            string target=restore ? plan.Editor : plan.LaunchPath;
+            if(!fresh && target==plan.Editor && !restore)return;
             Type type=Type.GetTypeFromProgID("WScript.Shell",true);
             var shell=Activator.CreateInstance(type);
-            var shortcut=type.InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{link});
-            var t=shortcut.GetType();
-            t.InvokeMember("TargetPath",BindingFlags.SetProperty,null,shortcut,new object[]{program});
-            t.InvokeMember("WorkingDirectory",BindingFlags.SetProperty,null,shortcut,new object[]{Path.GetDirectoryName(program)});
-            t.InvokeMember("Save",BindingFlags.InvokeMethod,null,shortcut,null);
+            Directory.CreateDirectory(directory);
+            string link=Path.Combine(directory,Profile.PortableName+".lnk");
+            if(fresh){
+                for(int i=2;File.Exists(link);i++)
+                    link=Path.Combine(directory,Profile.PortableName+" ("+i+").lnk");
+            }
+            foreach(string file in fresh ? new[]{link} : Directory.GetFiles(directory,Profile.PortableName+"*.lnk")){
+                if(!fresh && !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(file),
+                    @"^Sublime Text \(Mirage\)( \([0-9]+\))?\.lnk$"))continue;
+                var shortcut=type.InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{file});
+                var t=shortcut.GetType();
+                if(!fresh){
+                    string prior=(string)t.InvokeMember("TargetPath",BindingFlags.GetProperty,null,shortcut,null);
+                    string args=(string)t.InvokeMember("Arguments",BindingFlags.GetProperty,null,shortcut,null);
+                    if(!String.IsNullOrEmpty(args) || !String.Equals(prior,restore?plan.Starter:plan.Editor,StringComparison.OrdinalIgnoreCase))continue;
+                }else{
+                    t.InvokeMember("WorkingDirectory",BindingFlags.SetProperty,null,shortcut,new object[]{Path.GetDirectoryName(plan.Editor)});
+                    t.InvokeMember("IconLocation",BindingFlags.SetProperty,null,shortcut,new object[]{plan.Editor+",0"});
+                }
+                t.InvokeMember("TargetPath",BindingFlags.SetProperty,null,shortcut,new object[]{target});
+                t.InvokeMember("Save",BindingFlags.InvokeMethod,null,shortcut,null);
+            }
         }
 
-        internal static void StartEditor(string exe)
+        internal static void StartEditor(Profile plan)
         {
+            string exe=plan.Editor;
             if(!File.Exists(exe) || !Matches(exe,ExeHash))
                 throw new InvalidOperationException("请手动打开现有版本的 Sublime Text，让插件继续安装。");
-            Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)});
+            Process.Start(new ProcessStartInfo(plan.LaunchPath){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)});
         }
 
         static void Clean(string path)
@@ -136,7 +153,10 @@ namespace MirageSetup
         // configured directory is published. Existing editor files stay in place.
         public static string Install(Profile plan,string mode,Action<int,string> progress)
         {
-            if(mode=="uninstall")return Engine.Run(plan.Root,mode,progress);
+            if(mode=="uninstall"){
+                if(File.Exists(plan.Starter))Shortcut(plan,false,true);
+                return Engine.Run(plan.Root,mode,progress);
+            }
             if(!plan.CanProceed)throw new InvalidOperationException("请重新检测安装环境。");
             bool fresh=plan.Need==Requirement.Editor;
             bool manager=fresh || plan.MissingManager;
@@ -189,7 +209,8 @@ namespace MirageSetup
                     }finally{if(File.Exists(partial))File.Delete(partial);}
                     offset+=2;
                 }
-                var note=Engine.Run(root,mode,(n,t)=>progress(offset+(97-offset)*n/100,t));
+                plan.StarterHash=null;
+                var note=Engine.Run(root,mode,(n,t)=>progress(offset+(97-offset)*n/100,t),plan);
                 if(fresh){
                     progress(98,"正在创建开始菜单快捷方式");
                     Directory.Move(stage,folder);
@@ -198,9 +219,9 @@ namespace MirageSetup
                     try{plan.RememberInstall();}
                     catch(IOException){note+=" 无法记录安装位置，下次请手动选择 Data 目录。";}
                     catch(UnauthorizedAccessException){note+=" 无法记录安装位置，下次请手动选择 Data 目录。";}
-                    try{Shortcut(plan.Editor,plan.Programs);}
-                    catch(Exception){note+=" 未能创建快捷方式，可从安装目录启动编辑器。";}
                 }
+                try{Shortcut(plan,fresh);}
+                catch(Exception){note+=" 未能设置快捷方式，可从安装目录启动编辑器。";}
                 added=null;
                 progress(100,"配置已就绪");
                 return note;

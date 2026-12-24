@@ -89,6 +89,41 @@ namespace MirageSetup
         }
     }
 
+    internal sealed class FirstRunPrompt : MirageDialog
+    {
+        readonly Choice files;
+        internal bool EnableLauncher {get {return files!=null && files.Selected;}}
+        internal const string Tip="首次启动时，中文菜单和文件图标会自动联网下载。\n若暂时看到英文菜单或原生标题栏，请稍候，无需重装。";
+
+        internal FirstRunPrompt(bool canEnable,bool launch,float scale)
+            : base("Sublime Mirage",538,canEnable?284:204,scale)
+        {
+            AccessibleName="Ayu Mirage 主题已就绪";
+            AccessibleDescription=Tip;
+            if(canEnable){
+                files=ButtonAt("check","双击文件时也等紧凑标题栏就绪后再显示窗口",22,115,490,40,()=>{
+                    files.Selected=!files.Selected;
+                    files.AccessibleName=files.Text+(files.Selected?"，已选":"，未选");
+                    files.Invalidate();
+                });
+                files.AccessibleRole=AccessibleRole.CheckButton;
+                files.AccessibleDescription="更新当前用户的 Sublime Text 打开命令，保留默认应用。";
+            }
+            int y=canEnable?218:138;
+            if(launch)CancelButton=ButtonAt("back","稍后启动",277,y,98,42,()=>DialogResult=DialogResult.Cancel);
+            AcceptButton=ButtonAt("primary",launch?"启动编辑器":"完成",387,y,127,42,()=>DialogResult=DialogResult.OK);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            Art.Init(g,factor);
+            Art.Label(g,AccessibleName,24,15,488,40,21,Art.Gold,true);
+            Art.Label(g,Tip,24,54,490,60,14,Art.Text,false,false,true);
+            if(files!=null)Art.Label(g,files.AccessibleDescription,50,154,464,42,13,Art.Dim,false,false,true);
+        }
+    }
+
     internal sealed class Notice : MirageDialog
     {
         readonly string heading,body;

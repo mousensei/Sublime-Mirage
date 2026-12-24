@@ -53,7 +53,7 @@ namespace MirageSetup
                     profile.Need==Requirement.Editor?
                         "从官网下载 Sublime Text Build 4215 便携版，安装到所选位置，并创建开始菜单快捷方式。":
                         "使用已有的 Sublime Text，保留现有程序文件。",
-                    "从 Sublime HQ 官方 GitHub 下载 Package Control 4.2.8。首次启动时联网安装主题和插件。",
+                    "安装包已包含 Ayu Mirage 主题。首次启动时，Package Control 会联网下载中文菜单、文件图标等插件。",
                     "还原时保留编辑器和 Package Control。不会更改默认应用或系统环境变量。"};
                 for(int i=0;i<3;i++){
                     Art.Disc(g,Art.C(0x473e34),342,150+76*i,17);
@@ -66,6 +66,7 @@ namespace MirageSetup
                 Art.Label(g,percent+"%",737,200,84,36,20,Art.Gold,true,true);
                 Art.Box(g,323,251,496,10,5,Art.Stroke,Color.Transparent);
                 if(percent>0) Art.Box(g,323,251,Math.Max(10,496*percent/100),10,5,Art.Gold,Color.Transparent);
+                if(!restoring)Art.Label(g,FirstRunPrompt.Tip,322,288,498,70,14,Art.Dim,false,false,true);
             }else{
                 bool ok=page==ScreenMode.Done;
                 Color ink=ok?Art.Mint:Art.Gold;
@@ -74,8 +75,7 @@ namespace MirageSetup
                 else Art.Label(g,"!",323,40,60,62,32,ink,true,true);
                 Art.Label(g,ok?(restoring?"已还原原有配置":"配置安装完成"):"操作未完成",319,122,501,50,25,Art.Text,true);
                 string desc=ok?(restoring?"现在可以重新打开 Sublime Text。备份已在数据目录中归档。":
-                    started?"已启动 Sublime Text。请保持联网，主题和插件会自动下载。若下载完成后外观未切换，请重启一次编辑器。":
-                    "请打开 Sublime Text 并保持联网，主题和插件会自动下载。若下载完成后外观未切换，请重启一次编辑器。"):message;
+                    (started?"已启动 Sublime Text。\n":"请打开 Sublime Text。\n")+FirstRunPrompt.Tip):message;
                 Art.Label(g,desc,321,178,500,ok?86:203,15,Art.Dim,false,false,true);
                 if(ok){
                     Art.Label(g,message,321,270,500,85,13,Art.Gold,false,false,true);

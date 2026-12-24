@@ -23,6 +23,11 @@ namespace MirageSetup
         public string LocationFile=Path.Combine(Local,"Sublime Mirage","portable.txt");
         public string Programs=Environment.GetFolderPath(Environment.SpecialFolder.Programs);
         public string Editor;
+        internal string StarterHash;
+        internal string Starter {get {return Path.Combine(Root,@"MirageRuntime\MirageStart.exe");}}
+        internal string LaunchPath {get {
+            return StarterHash!=null && File.Exists(Starter) && Bootstrap.Matches(Starter,StarterHash) ? Starter : Editor;
+        }}
         public bool Installed,MissingManager;
         enum Destination { Automatic, NewPortable, Existing }
         Destination selection;
@@ -185,9 +190,9 @@ namespace MirageSetup
             return "请检查数据目录和配置文件。\n"+error;
         }
 
-        public static string Run(string root,string mode,Action<int,string> progress)
+        public static string Run(string root,string mode,Action<int,string> progress,Profile profile=null)
         {
-            if (mode!="full" && mode!="appearance" && mode!="uninstall") throw new ArgumentException("无效的安装选项。");
+            if (mode!="full" && mode!="appearance" && mode!="uninstall" && mode!="launcher") throw new ArgumentException("无效的安装选项。");
             string temp=Path.Combine(Path.GetTempPath(),"SublimeMirage-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try
@@ -201,6 +206,11 @@ namespace MirageSetup
                     StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
                 };
                 info.EnvironmentVariables["MIRAGE_SETUP_PROGRESS"]="1";
+                info.EnvironmentVariables.Remove("MIRAGE_SETUP_EDITOR");
+                if(profile!=null && mode!="uninstall"){
+                    string editor=profile.Editor ?? (profile.Need==Requirement.Editor ? Path.Combine(profile.PortableDir,Bootstrap.EditorFile) : null);
+                    if(editor!=null)info.EnvironmentVariables["MIRAGE_SETUP_EDITOR"]=editor;
+                }
                 var warnings=new HashSet<string>();
                 using (var child=Process.Start(info))
                 {
@@ -221,6 +231,8 @@ namespace MirageSetup
                         if (line.StartsWith("Existing shortcut")) warnings.Add("已保留原有快捷键，冲突的命令请从命令面板运行。");
                         if (line.StartsWith("java missing")) warnings.Add("Java 补全需配置 JDK。");
                         if (line.StartsWith("node missing")) warnings.Add("部分补全功能需 Node.js。");
+                        if (line.StartsWith("@starter ") && profile!=null)profile.StarterHash=line.Substring(9);
+                        if (line=="Startup helper unavailable") warnings.Add("启动助手不可用，启动时可能短暂显示原生标题栏。");
                     }
                     child.WaitForExit();
                     string error=errors.Result.Trim();

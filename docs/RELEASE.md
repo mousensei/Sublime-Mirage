@@ -17,6 +17,10 @@ Get-FileHash .\build\*.zip, .\build\Sublime-Mirage-Setup.exe -Algorithm SHA256
 
 The GUI uses the Windows .NET Framework C# compiler. The checks render the installer and exercise both profiles in a temporary data root under the build directory.
 
+构建 Windows 安装包时，release.py 会下载并校验 Ayu 6.2.1。离线构建可预先把上游标签的 ZIP 放在 build/ayu-v6.2.1.zip。仅发布校验清单中的三个文件与清单本身。
+
+The Windows build downloads the pinned Ayu tag and verifies its SHA-256. For offline builds, cache the upstream archive as build/ayu-v6.2.1.zip. Publish only the three files listed in SHA256SUMS.txt and the checksum file itself.
+
 ### 组件下载测试 / Download checks
 
 运行 `build\GuiChecks.exe build network` 会实际下载官方便携版和 Package Control，并在构建目录验证自定义安装路径、再次检测、还原后复用、只补装插件管理器、文件冲突回滚和快捷方式。此测试不会启动编辑器。请勿发布构建目录中的测试数据。
@@ -41,6 +45,6 @@ Commit the source tree with README.md at its root. Exclude local profiles, sessi
 - `preset/CompactFrameSupport/` — Windows 助手与图片 / Windows helper and textures
 - `preset/BracketDepthColors.py` — 配对与着色 / matching and coloring
 - `preset/MirageRoundEnd.py`、`preset/MirageSavePrompt.py` — 圆角光标和保存提示 / rounded carets and save prompt
-- `preset/MirageLauncher.py`、`preset/CompactFrameSupport/launcher.py`、`MirageOpen.cs` — 可选的双击启动器 / opt-in file launcher, built locally with the editor’s own icons
+- MirageLauncher.py、launcher.py、MirageOpen.cs — 开始菜单启动器和可选的双击启动器 / Start menu and optional file launchers, built locally with the editor’s own icons
 - `config/` — 快捷键和 LSP 预设 / keyboard and LSP templates
 - `tests/` — 临时目录中的回归测试 / tests using temporary directories

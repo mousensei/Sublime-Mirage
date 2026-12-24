@@ -17,7 +17,9 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 1. Download and run **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**. No editor, package manager or Python installation is required beforehand. If Sublime is running, save your files and exit it first.
 2. Choose **完整同款** (Full) or **仅外观** (Appearance). For a new installation, click **更改位置** (Change location), select a drive or parent folder, enter a new folder name and click **确认位置** (Confirm). Selecting drive D with the default name installs to `D:\Sublime Text (Mirage)`.
 3. Check the path and click **下载并安装** (Download and install), or **开始安装** (Install) when both components are already present.
-4. Stay online. By default the verified editor starts and Package Control downloads the theme and plugins. Restart if the theme has not switched after downloads finish.
+4. Click **启动编辑器** (Launch editor) when the theme is ready. The Windows bundle includes Ayu Mirage. Stay online for the Chinese menus, file icons and selected language packages. English menus or a native title bar may appear briefly while setup finishes.
+
+Use the **Sublime Text (Mirage)** Start menu shortcut created by setup to wait for the compact frame on startup. The status bar and minimap start hidden. Toggle either in **View** to remember your preference for new windows and future launches.
 
 | Environment | Installer action |
 | --- | --- |
@@ -38,6 +40,7 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 | --- | :---: | :---: |
 | Ayu Mirage, A File Icon and Simplified Chinese menus | ✓ | ✓ |
 | Compact controls, dark menus and colored brackets | ✓ | ✓ |
+| Status bar and minimap hidden by default | ✓ | ✓ |
 | Rounded carets, multiple selections and dark save prompt | ✓ | ✓ |
 | Close the window with its last tab and start without previous tabs | ✓ | ✓ |
 | Wrap at window width and ConvertToUTF8 | ✓ | Unchanged |
@@ -79,11 +82,11 @@ Repair points the current user's Sublime Text open command directly at the selec
 
 ## Optional file launcher
 
-Press **Ctrl + Shift + P**, search for **Toggle File Launcher**, and confirm. Run the command again to disable it. Both profiles leave file associations alone by default.
+If setup detects a standard open command for this editor, you can opt in on the first launch prompt. Alternatively, press **Ctrl + Shift + P**, search for **Toggle File Launcher**, and confirm. Run the command again to disable it. Both profiles leave file associations alone by default.
 
 - Requires a standard Windows open command for the current installation of Sublime Text. Custom commands and other editors are left alone. The default app selection stays intact.
 - On opt-in, the Windows .NET Framework compiler builds a launcher locally using the editor’s full set of icon sizes. The tool records the original command under `MirageLauncher` in the data directory and sets a per-user open command. Disabling or uninstalling removes that override while preserving later changes.
-- On a cold start the launcher waits for the compact frame, falling back to the native window after about 2.6 seconds. Direct launches and shortcuts bypass the launcher. The launcher checks for the same editor build next to a moved portable profile or, if the original is missing, in the last recorded install. If Windows cannot find the launcher itself, use the repair steps above.
+- On a cold start the launcher waits for the compact frame, falling back to the native window after about 4 seconds. Launching sublime_text.exe directly or via an old shortcut bypasses the wait. The launcher checks for the same editor build next to a moved portable profile or, if the original is missing, in the last recorded install. If Windows cannot find the launcher itself, use the repair steps above.
 
 ## Restore or upgrade
 

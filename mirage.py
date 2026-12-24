@@ -19,6 +19,7 @@ USER = Path("Packages/User")
 KEYS = "Default (Windows).sublime-keymap"
 PC = "Package Control.sublime-settings"
 PREFS = "Preferences.sublime-settings"
+AYU = Path("Installed Packages/ayu.sublime-package")
 COMMON = ["ayu", "A File Icon", "LocalizedMenu"]
 FULL = [
     "ConvertToUTF8",
@@ -118,7 +119,7 @@ def target(root, name):
         rel.is_absolute()
         or rel.drive
         or ".." in rel.parts
-        or not (rel.is_relative_to(USER) or rel.is_relative_to("MirageRuntime"))
+        or not (rel.is_relative_to(USER) or rel.is_relative_to("MirageRuntime") or rel == AYU)
     ):
         raise ValueError("Unexpected target: " + str(name))
     path = root / rel
@@ -232,6 +233,21 @@ def prepare(root, mode):
                 f == Path(sys.executable) or f.relative_to(runtime).parts[0] == "_internal"
             ):
                 add(Path("MirageRuntime") / f.relative_to(runtime), f.read_bytes())
+        editor = Path(os.environ.get("MIRAGE_SETUP_EDITOR", ""))
+        if editor.is_absolute() and editor.name.lower() == "sublime_text.exe":
+            # A new portable installation is still staged under a temporary name.
+            source = root.parent / editor.name if root.name.lower() == "data" else editor
+            try:
+                manager = runpy.run_path(str(BASE / "preset/CompactFrameSupport/launcher.py"))
+                with tempfile.TemporaryDirectory() as tmp:
+                    output = Path(tmp) / "MirageStart.exe"
+                    manager["build"](source, output, editor)
+                    payload = output.read_bytes()
+            except (OSError, ValueError, subprocess.SubprocessError):
+                print("Startup helper unavailable")
+            else:
+                add(Path("MirageRuntime/MirageStart.exe"), payload)
+                print("@starter", hashlib.sha256(payload).hexdigest())
     keymap = read(root / USER / KEYS)
     current = decode(keymap) if keymap is not None else []
     if not isinstance(current, list):
@@ -256,6 +272,7 @@ def prepare(root, mode):
     packages = COMMON + (FULL if mode == "full" else [])
     settings(PC, {"installed_packages": installed + [p for p in packages if p not in installed]})
     settings("LocalizedMenu.sublime-settings", {"locale": "zh_CN"})
+    settings("MirageWindow.sublime-settings", {"status_bar": False, "minimap": False})
     prefs = {
         "color_scheme": "ayu-mirage.sublime-color-scheme",
         "theme": "ayu-mirage.sublime-theme",
@@ -299,10 +316,15 @@ def prepare(root, mode):
         for program in ["node", "java"]:
             if not shutil.which(program):
                 print(program + " missing from PATH. See README for language server requirements.")
-    # Package Control may still be downloading the base theme at first launch.
+    # The Windows bundle includes the unmodified upstream theme for the first frame.
+    seed = BASE / "runtime" / AYU.name
+    if seed.is_file() and not (root / AYU).exists() and not (root / "Packages/ayu").exists():
+        add(AYU, seed.read_bytes())
+    # Source installs and optional icon packages may still need Package Control.
     for package, fields in (("ayu", ("theme", "color_scheme")), ("A File Icon", ("file_icon_theme",))):
         if not (
-            (root / "Installed Packages" / (package + ".sublime-package")).is_file()
+            (package == "ayu" and str(AYU) in plan)
+            or (root / "Installed Packages" / (package + ".sublime-package")).is_file()
             or (root / "Packages" / package).is_dir()
         ):
             pending = prefs.setdefault("mirage_pending_assets", {})
@@ -374,6 +396,9 @@ def uninstall(root, rollback=False):
         old = (backup / "before" / name).read_bytes() if entry["existed"] else None
         if actual == old:
             continue
+        if path == root / AYU and not rollback:
+            # Package Control owns this third-party package after installation.
+            continue
         if hashlib.sha256(actual).hexdigest() == entry["after"]:
             changes[path] = old
         elif entry["managed"]:
@@ -428,7 +453,7 @@ def main():
         runpy.run_path(str(Path(sys._MEIPASS) / "controls.pyw"), run_name="__main__")
         return
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["full", "appearance", "uninstall"])
+    parser.add_argument("mode", choices=["full", "appearance", "uninstall", "launcher"])
     parser.add_argument("--data", type=Path, help="Sublime data directory containing Packages")
     args = parser.parse_args()
     if sys.platform != "win32" or sys.getwindowsversion().build < 22000:
@@ -450,6 +475,11 @@ def main():
             raise ValueError("Save your documents and exit Sublime Text before continuing.")
     if args.mode == "uninstall":
         uninstall(root)
+    elif args.mode == "launcher":
+        if not (root / STATE / "manifest.json").is_file():
+            raise ValueError("No active Mirage installation")
+        manager = runpy.run_path(str(BASE / "preset/CompactFrameSupport/launcher.py"))
+        manager["enable"](root, Path(os.environ["MIRAGE_SETUP_EDITOR"]))
     else:
         install(root, args.mode)
 

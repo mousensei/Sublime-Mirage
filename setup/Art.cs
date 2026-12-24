@@ -119,7 +119,7 @@ namespace MirageSetup
             Label(g,"Sublime",31,72,245,50,40,Text,true,false,false,"Segoe UI");
             Label(g,"Mirage",31,117,240,52,42,Gold,true,false,false,"Segoe UI");
             Label(g,"Ayu Mirage  ·  中文预设",34,184,242,24,14,Dim);
-            Label(g,"v1.6.1    /    Windows x64",34,485,242,23,13,Dim,false,false,false,"Segoe UI");
+            Label(g,"v1.7.0    /    Windows x64",34,485,242,23,13,Dim,false,false,false,"Segoe UI");
             g.Restore(original);
         }
     }

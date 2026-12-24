@@ -82,6 +82,12 @@ class GuiChecks
             DialogPicture(notice,"notice"+suffix);
         using(var prompt=new RepairPrompt(@"D:\Sublime Text\Sublime Text (Mirage)\sublime_text.exe",scale))
             DialogPicture(prompt,"repair"+suffix);
+        using(var prompt=new FirstRunPrompt(true,true,scale)){
+            Check(!prompt.EnableLauncher,"file launcher requires opt-in");
+            DialogPicture(prompt,"first-run"+suffix);
+        }
+        using(var prompt=new FirstRunPrompt(false,true,scale))
+            DialogPicture(prompt,"first-run-simple"+suffix);
     }
     static void Picture(Setup form,string file)
     {
@@ -168,6 +174,14 @@ class GuiChecks
             Check(data.Installed==(mode!="uninstall"),"backup");
             if(data.Installed){
                 string settings=File.ReadAllText(prefs);
+                Check(settings.Contains("\"theme\": \"ayu-mirage.sublime-theme\"") &&
+                    settings.Contains("\"color_scheme\": \"ayu-mirage.sublime-color-scheme\""),"offline theme settings");
+                string ui=File.ReadAllText(Path.Combine(Path.GetDirectoryName(prefs),"MirageWindow.sublime-settings"));
+                Check(ui.Contains("\"status_bar\": false") && ui.Contains("\"minimap\": false"),"minimal window");
+                using(var stream=File.OpenRead(Path.Combine(folder,@"Installed Packages\ayu.sublime-package")))
+                using(var zip=new System.IO.Compression.ZipArchive(stream))
+                    Check(zip.GetEntry("ayu-mirage.sublime-theme")!=null && zip.GetEntry("LICENSE")!=null &&
+                        zip.GetEntry("ayu-mirage.sublime-color-scheme")!=null,"Ayu theme and license");
                 Check(settings.Contains("\"close_windows_when_empty\": true"),"last tab closes window");
                 Check(settings.Contains("\"hot_exit\": \"disabled\""),"no session restore");
                 Check(settings.Contains("\"hot_exit_projects\": false"),"prompt for project changes");

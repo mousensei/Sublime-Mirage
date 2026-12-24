@@ -66,6 +66,15 @@ namespace MirageSetup
             return LocalPath(path)?path:null;
         }
 
+        internal bool CanEnableLauncher(string editor)
+        {
+            if(!Profile.IsEditor(editor))return false;
+            string active=SystemCommand();
+            string prior=Read(Registry.CurrentUser,UserKey,"");
+            return (prior==null || prior==active) &&
+                String.Equals(StandardPath(active),editor,StringComparison.OrdinalIgnoreCase);
+        }
+
         bool Broken(string command)
         {
             if(command==null)return HasChoice();

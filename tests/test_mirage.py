@@ -128,6 +128,36 @@ class Install(unittest.TestCase):
         self.assertEqual(ruff.read_bytes(), original)
         self.assertEqual(java.read_bytes(), disabled)
 
+    def test_preserve_installed_ayu(self):
+        theme = self.root / m.AYU
+        theme.parent.mkdir(exist_ok=True)
+        theme.write_bytes(b"existing")
+        m.install(self.root, "appearance")
+        self.assertEqual(m.decode(self.prefs.read_bytes())["theme"], "ayu-mirage.sublime-theme")
+        self.assertEqual(theme.read_bytes(), b"existing")
+        m.uninstall(self.root)
+        self.assertEqual(theme.read_bytes(), b"existing")
+
+    def test_window_defaults(self):
+        settings = MagicMock()
+        state = {}
+        settings.get.side_effect = state.get
+        settings.set.side_effect = state.__setitem__
+        w = MagicMock()
+        listener = frame.CompactWindowFrameEvents()
+        with patch.object(st, "load_settings", return_value=settings):
+            listener.on_new_window(w)
+            w.set_status_bar_visible.assert_called_once_with(False)
+            w.set_minimap_visible.assert_called_once_with(False)
+            w.is_status_bar_visible.return_value = True
+            listener.on_post_window_command(w, "toggle_status_bar", {})
+            frame.apply_window_defaults(w)
+            w.set_status_bar_visible.assert_called_with(True)
+            w.set_minimap_visible.assert_called_with(False)
+            w.is_minimap_visible.return_value = True
+            listener.on_post_window_command(w, "toggle_minimap", {})
+            self.assertEqual(state, {"status_bar": True, "minimap": True})
+
     def test_independent_shortcut_conflicts(self):
         keys = self.user / m.KEYS
         for chord, added in (("alt+ctrl+l", "toggle_compact_window_frame"),

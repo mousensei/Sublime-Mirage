@@ -1,10 +1,12 @@
 """Create two release ZIPs from the source allowlist and the compiled runtime."""
 
+import json
 import os
 import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
+from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from setup_icon import write_icon
@@ -39,6 +41,30 @@ ALLOWED = {
     ".sublime-theme",
     ".sublime-color-scheme",
 }
+
+
+def prepare_ayu(out):
+    """Seed the same upstream files Package Control installs, without any local profile data."""
+    source = out / "ayu-v6.2.1.zip"
+    if not source.is_file():
+        with urlopen("https://codeload.github.com/dempfi/ayu/zip/refs/tags/v6.2.1", timeout=60) as response:
+            payload = response.read(12_000_000)
+    else:
+        payload = source.read_bytes()
+    if sha256(payload).hexdigest() != "a49fb789affc6e905dd4d0a8e221c313b7569ee7f4975390dcabd298f314bad7":
+        raise ValueError("Unexpected Ayu archive")
+    source.write_bytes(payload)
+    package = out / "ayu.sublime-package"
+    with ZipFile(source) as original, ZipFile(package, "w", ZIP_DEFLATED) as result:
+        for item in original.infolist():
+            if not item.is_dir():
+                result.writestr(item.filename.removeprefix("ayu-6.2.1/"), original.read(item))
+        result.writestr("package-metadata.json", json.dumps({
+            "name": "ayu", "version": "6.2.1", "sublime_text": "*", "platforms": ["*"],
+            "python_version": "3.3", "author": ["dempfi"], "url": "https://ayutheme.com",
+            "description": "Ayu theme for Sublime Text", "libraries": [],
+        }))
+    return package
 
 
 def compile_setup(out, archive, check=False):
@@ -82,6 +108,7 @@ def main():
         ROOT / "preset/CompactFrameSupport/controls.pyw"
     ).read_bytes():
         raise SystemExit("Rebuild after changing the window helper.")
+    theme = prepare_ayu(out)
     assets = [ROOT / name for name in TOP]
     for directory in ["docs", "config", "notices", "preset", "tests", "setup"]:
         assets.extend(
@@ -94,6 +121,7 @@ def main():
             for item in assets:
                 z.write(item, Path("Sublime-Mirage") / item.relative_to(ROOT))
             if edition == "Windows-x64":
+                z.write(theme, "Sublime-Mirage/runtime/ayu.sublime-package")
                 for f in sorted(runtime.rglob("*")):
                     if f.is_file():
                         z.write(f, Path("Sublime-Mirage/runtime") / f.relative_to(runtime))

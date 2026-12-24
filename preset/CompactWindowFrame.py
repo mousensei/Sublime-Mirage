@@ -869,6 +869,16 @@ def close_empty_folder_window(window):
         window.run_command("close_window")
 
 
+WINDOW_SETTINGS = "MirageWindow.sublime-settings"
+
+
+def apply_window_defaults(window):
+    if window.is_valid():
+        settings = sublime.load_settings(WINDOW_SETTINGS)
+        window.set_status_bar_visible(settings.get("status_bar", False))
+        window.set_minimap_visible(settings.get("minimap", False))
+
+
 class CompactWindowFrameEvents(sublime_plugin.EventListener):
     def on_text_command(self, view, command_name, args):
         if command_name != "context_menu" or not args or not enabled():
@@ -886,6 +896,7 @@ class CompactWindowFrameEvents(sublime_plugin.EventListener):
         return ("compact_editor_context", {"location": dict(event)})
 
     def on_new_window(self, window):
+        apply_window_defaults(window)
         sublime.set_timeout(sync)
 
     def on_pre_close(self, view):
@@ -902,6 +913,13 @@ class CompactWindowFrameEvents(sublime_plugin.EventListener):
         sublime.set_timeout(sync, 250)
 
     def on_post_window_command(self, window, command_name, args):
+        if command_name in ("toggle_status_bar", "toggle_minimap") and window.is_valid():
+            settings = sublime.load_settings(WINDOW_SETTINGS)
+            if command_name == "toggle_status_bar":
+                settings.set("status_bar", window.is_status_bar_visible())
+            else:
+                settings.set("minimap", window.is_minimap_visible())
+            sublime.save_settings(WINDOW_SETTINGS)
         # Image and HTML sheets have no View and don't fire on_pre_close.
         if command_name in ("close", "close_by_index", "close_all", "close_selected", "close_unmodified"):
             close_empty_folder_window(window)
@@ -924,9 +942,12 @@ def plugin_loaded():
     mark(False)
     sublime.load_settings(PREFS).add_on_change("mirage_frame", changed)
     for w in sublime.windows():
+        apply_window_defaults(w)
         handle = w.hwnd()
         if handle and api.GetPropW(wt.HWND(handle), "SublimeMirage.Starting.v1"):
-            sublime.set_timeout_async(lambda h=handle: recover_launcher(h), 3100)
+            # A user who switched themes or restored the native frame need not wait.
+            delay = 4600 if requested() and w.num_groups() == 1 else 0
+            sublime.set_timeout_async(lambda h=handle: recover_launcher(h), delay)
     sublime.set_timeout(observe)
 
 
