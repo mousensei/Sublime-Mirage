@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="docs/sublime-mirage-logo.svg" alt="Sublime Mirage" height="80" />
+  <img src="docs/sublime-mirage-wordmark.svg" alt="Sublime Mirage" height="80" />
 
   <p><strong>Windows 11 x64 一键打造紧凑 Ayu Mirage 中文版 Sublime Text 4，自动备份、随时还原</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.0-EA580C?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.7.0-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
