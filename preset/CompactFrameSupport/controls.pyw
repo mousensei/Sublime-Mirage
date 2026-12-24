@@ -243,6 +243,11 @@ def press(ev):
         if start == 1:
             start = None
             return
+    if start == 1:
+        # Open on press like a native menu. A release must not toggle it again.
+        start = None
+        request_menu()
+        return
     if start != 0:
         return
     if not any(a <= ev.x < b for a, b in gaps()):
@@ -331,17 +336,19 @@ def cancel_hover():
 def trim(depth):
     cancel_hover()
     while len(stack) > depth:
-        stack.pop().top.destroy()
+        stack.pop().close()
 
 
 def dismiss(focus=False):
     global hot
     was_active = any(u.GetForegroundWindow() == m.handle.value for m in stack)
-    if focus and was_active:
-        u.SetForegroundWindow(owner)
     trim(0)
+    # Hiding an owned popup normally reactivates the editor automatically.
+    if focus and was_active and u.GetForegroundWindow() != target:
+        u.SetForegroundWindow(owner)
     hot = -1
-    paint()
+    # Only the hover visual changed. The tab strip hit region is still valid.
+    show_highlight()
 
 
 def workarea():
@@ -411,9 +418,70 @@ def menu_font(size):
     return font, lru_cache(maxsize=512)(font.measure)
 
 
+class MenuSurface:
+    """Reuse a native window without retaining command targets."""
+
+    def __init__(self, depth):
+        self.menu = None
+        self.rendered = None
+        top = self.top = tk.Toplevel(root)
+        top.withdraw()
+        top.overrideredirect(True)
+        top.configure(bg=panel)
+        cv = self.cv = tk.Canvas(top, bg=panel, highlightthickness=0, bd=0)
+        cv.pack(fill="both", expand=True)
+        top.update_idletasks()
+        h = self.handle = t.HWND(u.GetParent(t.HWND(top.winfo_id())))
+        u.SetWindowLongPtrW(h, -8, surfaces[0].handle.value if depth else target)
+        u.SetWindowLongPtrW(h, -20, u.GetWindowLongW(h, -20) | 0x80 | (0x08000000 if depth else 0))
+        cv.bind("<Motion>", lambda ev: self.menu and self.menu.hover(ev))
+        cv.bind("<ButtonRelease-1>", lambda ev: self.menu and self.menu.click(ev))
+        cv.bind("<MouseWheel>", lambda ev: self.menu and self.menu.wheel(ev))
+        top.bind("<KeyPress>", key_event)
+        # Suppress the native top-level window transition before the first frame.
+        try:
+            dwm = c.WinDLL("dwmapi")
+            dwm.DwmSetWindowAttribute(h, 3, c.byref(t.DWORD(1)), 4)
+            dwm.DwmSetWindowAttribute(h, 33, c.byref(t.DWORD(3)), 4)
+            dwm.DwmSetWindowAttribute(h, 34, c.byref(t.DWORD(0x504037)), 4)
+        except OSError:
+            pass
+        top.protocol("WM_DELETE_WINDOW", lambda: dismiss(True))
+        if depth:
+            cv.bind("<Enter>", lambda ev: self.menu and self.menu.enter_child())
+        else:
+            top.bind("<FocusOut>", self.focus_out)
+
+    def focus_out(self, event):
+        if self.menu:
+            # Wait for the new foreground owner, not for the next polling tick.
+            root.after_idle(watch_menu, self.menu, False)
+
+
+surfaces = {}
+
+
+def menu_surface(depth):
+    if depth not in surfaces:
+        surface = MenuSurface(depth)
+        if depth >= 2:
+            return surface
+        surfaces[depth] = surface
+    return surfaces[depth]
+
+
+def warm_menus():
+    if shown and not stack:
+        _, measure = menu_font(px(14))
+        measure("文件")
+        menu_surface(0)
+        menu_surface(1)
+
+
 class Menu:
     def __init__(self, items, x, y):
         self.depth = len(stack)
+        self.parent_idx = stack[-1].idx if stack else None
         self.items = items
         self.idx = None
         self.offset = 0
@@ -440,37 +508,37 @@ class Menu:
             x = stack[-1].x - self.w + px(2)
         self.x = max(l + px(4), min(x, r - self.w - px(4)))
         self.y = max(t0 + px(4), min(y, b - self.h - px(4)))
-        top = self.top = tk.Toplevel(root)
-        top.withdraw()
-        top.overrideredirect(True)
-        top.configure(bg=panel)
+        surface = self.surface = menu_surface(self.depth)
+        top = self.top = surface.top
+        cv = self.cv = surface.cv
+        h = self.handle = surface.handle
+        surface.menu = self
         top.geometry("%dx%d+%d+%d" % (self.w, self.h, max(0, self.x), max(0, self.y)))
-        cv = self.cv = tk.Canvas(top, bg=panel, highlightthickness=0, bd=0)
-        cv.pack(fill="both", expand=True)
-        top.update_idletasks()
-        h = self.handle = t.HWND(u.GetParent(t.HWND(top.winfo_id())))
-        u.SetWindowLongPtrW(h, -8, stack[0].handle.value if stack else hw.value)
-        u.SetWindowLongPtrW(h, -20, u.GetWindowLongW(h, -20) | 0x80 | (0x08000000 if stack else 0))
         stack.append(self)
-        self.draw()
-        cv.bind("<Motion>", self.hover)
-        cv.bind("<ButtonRelease-1>", self.click)
-        cv.bind("<MouseWheel>", self.wheel)
-        top.bind("<KeyPress>", key_event)
-        # Suppress the native top-level window transition before the first frame.
-        try:
-            dwm = c.WinDLL("dwmapi")
-            dwm.DwmSetWindowAttribute(h, 3, c.byref(t.DWORD(1)), 4)
-            dwm.DwmSetWindowAttribute(h, 33, c.byref(t.DWORD(3)), 4)
-            dwm.DwmSetWindowAttribute(h, 34, c.byref(t.DWORD(0x504037)), 4)
-        except OSError:
-            pass
+        # Only the appearance can be reused. Actions and submenus are fresh.
+        rows = tuple((r[0], isinstance(r[1], list), r[2]) if r else None for r in items)
+        signature = (scale, self.w, self.h, rows)
+        if surface.rendered != signature:
+            self.draw()
+            surface.rendered = signature
         top.deiconify()
         top.update_idletasks()
         u.SetWindowPos(h, 0, self.x, self.y, self.w, self.h, 0x0050)
         if self.depth == 0:
             u.SetForegroundWindow(h)
             cv.focus_set()
+
+    def close(self):
+        self.surface.menu = None
+        if self.depth not in surfaces:
+            self.top.destroy()
+            return
+        self.top.withdraw()
+        if self.offset:
+            self.surface.rendered = None
+        elif self.idx is not None:
+            previous, self.idx = self.idx, None
+            self.highlight(previous)
 
     def draw(self):
         cv = self.cv
@@ -551,6 +619,10 @@ class Menu:
         elif previous != i:
             self.highlight(previous)
 
+    def enter_child(self):
+        # Crossing an adjacent row diagonally can leave a switch pending.
+        stack[self.depth - 1].select(self.parent_idx)
+
     def hover(self, ev):
         global hover_timer
         i = self.at(ev)
@@ -562,7 +634,7 @@ class Menu:
             return
         self.select(i)
         if isinstance(self.items[i][1], list) or len(stack) > self.depth + 1:
-            hover_timer = root.after(70, lambda: self.enter(False))
+            hover_timer = root.after(32, lambda: self.enter(False))
 
     def click(self, ev):
         i = self.at(ev)
@@ -573,8 +645,13 @@ class Menu:
     def enter(self, execute, keyboard=False):
         if self not in stack or self.idx is None:
             return
-        trim(self.depth + 1)
         value = self.items[self.idx][1]
+        if len(stack) > self.depth + 1 and stack[self.depth + 1].items is value:
+            cancel_hover()
+            if keyboard:
+                stack[self.depth + 1].step(1)
+            return
+        trim(self.depth + 1)
         if isinstance(value, list):
             child = Menu(
                 value, self.x + self.w - px(2), self.y + self.positions[self.idx][0] - self.offset
@@ -659,23 +736,22 @@ def popup():
         pos = t.POINT(px(location[0]), px(location[1]))
         u.ClientToScreen(owner, c.byref(pos))
     menu = Menu(data, pos.x, pos.y)
-    root.after(150, lambda: watch_menu(menu))
+    root.after(40, lambda: watch_menu(menu))
 
 
-def watch_menu(menu):
+def watch_menu(menu, repeat=True):
     if not stack or stack[0] is not menu:
         return
-    if not any(u.GetForegroundWindow() == m.handle.value for m in stack) or u.IsIconic(owner):
+    active = u.GetForegroundWindow()
+    if (active and not any(active == m.handle.value for m in stack)) or u.IsIconic(owner):
         dismiss()
-    else:
+    elif repeat:
         root.after(45, lambda: watch_menu(menu))
 
 
 def action(n):
     global hot
-    if n == 1:
-        request_menu()
-    elif n == 2:
+    if n == 2:
         hot = -1
         hide_highlight()
         system(0xF020)
@@ -1025,6 +1101,8 @@ def follow():
             root.geometry("%dx%d+%d+%d" % (width, height, max(0, left), max(0, top)))
             root.deiconify()
             root.update_idletasks()
+            if not surfaces:
+                root.after(100, warm_menus)
         u.SetWindowPos(hw, 0, left, top, width, height, 0x0054)
         if not shown or last[2:] != geo[2:]:
             next_check = 0.0

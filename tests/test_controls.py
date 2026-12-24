@@ -5,6 +5,7 @@ import runpy
 import subprocess
 import sys
 import unittest
+from types import SimpleNamespace
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -47,6 +48,18 @@ class Controls(unittest.TestCase):
 
     def test_menu_delivery_without_geometry_polling(self):
         subprocess.run([sys.executable, "-I", "-B", __file__, "menu"], check=True, timeout=20)
+
+    def test_menu_button_responds_on_press_only(self):
+        subprocess.run([sys.executable, "-I", "-B", __file__, "press"], check=True, timeout=20)
+
+    def test_reopen_updates_commands_and_clears_selection(self):
+        subprocess.run([sys.executable, "-I", "-B", __file__, "reuse"], check=True, timeout=20)
+
+    def test_submenu_switch_and_focus_loss(self):
+        subprocess.run([sys.executable, "-I", "-B", __file__, "focus"], check=True, timeout=20)
+
+    def test_scroll_reopen_and_cross_submenu(self):
+        subprocess.run([sys.executable, "-I", "-B", __file__, "scroll"], check=True, timeout=20)
 
 
 def show_owner(ui):
@@ -119,10 +132,108 @@ def check_menu(ui):
     assert not ui["stack"]
 
 
+def check_press(ui):
+    show_owner(ui)
+    events = []
+    ui["notify"] = events.append
+    event = SimpleNamespace(x=ui["px"](22), y=ui["pad"] + ui["px"](15))
+    ui["press"](event)
+    assert events == ["menu"], "waiting for mouse release"
+    ui["pending"] = 0
+    ui["release"](event)
+    assert events == ["menu"]
+
+
+def check_reuse(ui, x):
+    events = []
+    ui["notify"] = events.append
+    ui["menu_token"] = 8
+    menu = ui["Menu"]([["Copy", 1, False], ["Paste", 2, False]], x, 100)
+    menu.select(1)
+    handle = menu.handle.value
+    ui["dismiss"]()
+    assert not ui["u"].IsWindowVisible(handle)
+    ui["menu_token"] = 9
+    reopened = ui["Menu"]([["Copy", 4, False], ["Paste", 5, False]], x + 30, 200)
+    assert reopened.handle.value == handle, "created a replacement native window"
+    assert reopened.idx is None and not reopened.cv.find_withtag("selection")
+    assert reopened.cv.itemcget("text1", "fill") != ui["accent"]
+    ui["watch_menu"](menu)
+    assert ui["stack"] == [reopened]
+    reopened.select(1)
+    reopened.enter(True)
+    assert events == ["choose 9 5"]
+    changed = ui["Menu"]([["New file", 7, True]], x, 150)
+    assert changed.cv.itemcget("text0", "text") == "New file"
+    assert not changed.cv.find_withtag("text1")
+    ui["dismiss"]()
+
+
+def check_focus(ui, x):
+    items = [["File", [["New", 1, False]], False], ["Edit", [["Copy", 2, False]], False]]
+    menu = ui["Menu"](items, x, 100)
+    menu.select(0)
+    menu.enter(False)
+    first = ui["stack"][1]
+    menu.enter(True)
+    assert ui["stack"][1] is first, "click reopened the already expanded submenu"
+    menu.select(1)
+    menu.enter(False)
+    assert ui["stack"][1].cv.itemcget("text0", "text") == "Copy"
+    with patch.object(ui["u"], "GetForegroundWindow", lambda: ui["target"]):
+        menu.top.event_generate("<FocusOut>")
+        ui["root"].update_idletasks()
+        assert not ui["stack"], "focus loss still requires a polling tick"
+    menu = ui["Menu"](items, x, 100)
+    user = ui["u"]
+    assert user.GetParent(menu.handle) == ui["target"], "popup must return focus to the editor"
+    requests = []
+    with (
+        patch.object(user, "GetForegroundWindow", lambda: menu.handle.value),
+        patch.object(user, "SetForegroundWindow", lambda hwnd: requests.append(
+            (hwnd.value, bool(user.IsWindowVisible(menu.handle)))
+        )),
+    ):
+        ui["key_event"](SimpleNamespace(keysym="Escape"))
+    assert requests == [(ui["target"], False)], "hide the popup before requesting focus"
+
+
+def check_scroll(ui, x):
+    entries = [["Item %d" % n, n, False] for n in range(100)]
+    rows = [["File", entries, False], ["Edit", [["Copy", 2, False]], False]]
+    menu = ui["Menu"](rows, x, 100)
+    menu.select(0)
+    menu.enter(False)
+    child = ui["stack"][1]
+    child.wheel(SimpleNamespace(delta=-120))
+    assert child.offset > 0 and not child.cv.find_withtag("text0")
+    ui["trim"](1)
+    menu.enter(False)
+    child = ui["stack"][1]
+    assert child.cv.itemcget("text0", "text") == "Item 0"
+    ui["root"].update()
+    assert child.cv.winfo_ismapped()
+    # A diagonal move crosses the next parent row before reaching the open child.
+    menu.hover(SimpleNamespace(y=menu.base + ui["px"](40)))
+    child.cv.event_generate("<Enter>")
+    assert menu.idx == 0 and ui["hover_timer"] is None, "pending switch would dismiss the active child"
+    ui["dismiss"]()
+
+
 if __name__ == "__main__":
     from tkinter import font
 
     with helper(Path(__file__).resolve().parents[1]) as ui:
+        if sys.argv[1:] == ["press"]:
+            check_press(ui)
+            sys.exit(0)
+        cases = {"reuse": check_reuse, "focus": check_focus, "scroll": check_scroll}
+        if sys.argv[1:] and sys.argv[1] in cases:
+            x = show_owner(ui)
+            ui["workarea"] = lambda: (x, 0, x + 1200, 900)
+            with patch.object(ui["u"], "SetForegroundWindow", lambda _: 1):
+                cases[sys.argv[1]](ui, x)
+            sys.exit(0)
         if sys.argv[1:] == ["restore"]:
             check_restore(ui)
             sys.exit(0)
