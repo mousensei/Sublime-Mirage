@@ -1,114 +1,142 @@
-# Sublime Mirage
+<div align="center">
+  <img src="docs/sublime-mirage-logo.svg" alt="Sublime Mirage" height="80" />
 
-**[⬇ Download the Windows one-click installer (Chinese UI)](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** · [Release notes and checksums](https://github.com/mousensei/Sublime-Mirage/releases/latest)
+  <p><strong>One-click Windows 11 x64 installer for Sublime Text 4 with a compact Ayu Mirage Chinese preset, automatic backup, and one-click restore</strong></p>
 
-Windows 11 x64 · Sublime Text 4 · Automatic backup · One-click restore
+  <p>
+    <img src="https://img.shields.io/badge/version-v1.7.0-EA580C?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
+    <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
+    <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
+  </p>
 
-[简体中文](README.md) · [MIT](LICENSE)
+  <p>
+    <strong>
+      <a href="#quick-start">Quick Start</a> ·
+      <a href="#key-features">Features</a> ·
+      <a href="https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe">Download Installer</a> ·
+      <a href="README.md">简体中文</a>
+    </strong>
+  </p>
+</div>
 
-Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark context menus and depth-colored brackets. Windows controls stay in the tab row and the taskbar remains available.
+<p align="center">
+  <img src="docs/preview.svg" alt="Illustration of Sublime Mirage compact tab row and nested bracket colors" width="900" />
+  <br />
+  <sub><em>Layout and bracket-color illustration. Actual rendering depends on your font, DPI scaling, and language plugins.</em></sub>
+</p>
 
-![Illustration of the tab row and bracket colors](docs/preview.svg)
+## Why Sublime Mirage
 
-*Layout illustration. Font, DPI and language plugins affect actual rendering.*
-
-## Installation
-
-1. Download and run **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**. No editor, package manager or Python installation is required beforehand. If Sublime is running, save your files and exit it first.
-2. Choose **完整同款** (Full) or **仅外观** (Appearance). For a new installation, click **更改位置** (Change location), select a drive or parent folder, enter a new folder name and click **确认位置** (Confirm). Selecting drive D with the default name installs to `D:\Sublime Text (Mirage)`.
-3. Check the path and click **下载并安装** (Download and install), or **开始安装** (Install) when both components are already present.
-4. Click **启动编辑器** (Launch editor) when the theme is ready. The Windows bundle includes Ayu Mirage. Stay online for the Chinese menus, file icons and selected language packages. English menus or a native title bar may appear briefly while setup finishes.
-
-Use the **Sublime Text (Mirage)** Start menu shortcut created by setup to wait for the compact frame on startup. The status bar and minimap start hidden. Toggle either in **View** to remember your preference for new windows and future launches.
-
-| Environment | Installer action |
+| Common Pain Point | How Sublime Mirage Solves It |
 | --- | --- |
-| No Sublime Text 4 detected | Download [official portable Build 4215](https://www.sublimetext.com/download) for Windows x64, install it per user, create a Start menu shortcut and add Package Control |
-| Existing editor, missing Package Control | Install [Package Control 4.2.8](https://github.com/sublimehq/package_control/releases/tag/4.2.8) without replacing the editor |
-| Both present | Skip component downloads and apply the preset with a backup |
+| Setting up Sublime Text 4, Package Control, theme, icons, and Chinese menus from scratch is tedious | One graphical installer (Chinese UI) fetches missing components automatically and bundles Ayu 6.2.1 for instant dark styling |
+| Native Windows title bars and menu bars consume vertical editor space | Moves the menu trigger and window controls into the tab strip while keeping the Windows taskbar intact |
+| Title bars, context menus, and save prompts flash bright white in Windows Light Mode | Keeps dark title bars, dark menus, and a dark amber-focused save prompt even under Windows Light Mode without altering system personalization |
+| Noisy LSP diagnostics, hover popups, and auto-complete clutter lightweight editing | Full mode silences diagnostics/popups in favor of manual completion and formatting; existing dev setups can choose Appearance mode |
+| Applying third-party presets risks overwriting personal settings with no clean rollback | Automatically backs up your profile before applying changes and restores originals byte-for-byte in one click |
 
-- The default location is `%LOCALAPPDATA%\Programs\Sublime Text (Mirage)`. The picker shows drive letters and available space. Choose a writable local drive and a new folder name. Setup leaves existing files and folders untouched.
-- Setup records the last successful portable install in `%LOCALAPPDATA%\Sublime Mirage\portable.txt` for detection and restore. Restoring the preset keeps the editor and this record.
-- To use an existing portable copy, select its `Data` folder via **更改目录** (Change directory). In the install location picker, click **使用已有配置** (Use existing profile) to switch modes. The profile picker also offers **全新安装到其他位置** (Install a new copy elsewhere).
-- Auto-launch is limited to verified Build 4215 binaries. Open other versions manually. Sublime Text is free to evaluate and [requires a license for continued use](https://www.sublimetext.com/download). Setup makes no purchases or default app changes.
-- Setup checks SHA-256 before using downloads. Allow access to Sublime Text, GitHub and Package Control. Some optional language tools may require additional setup.
-- [Maple Mono NF CN](https://github.com/subframe7536/maple-font/releases) is optional. Setup keeps the current family if missing and uses size 16.
+## Key Features
 
-![Chinese setup in Ayu Mirage colors](docs/installer.png)
+- **Compact Tab Strip & Dark Menus**: Integrates the menu dropdown and window buttons into the tab row with matching dark context menus. Status bar and minimap start hidden and remember your choice once toggled in **View**.
+- **Bundled Ayu Mirage & Depth-Colored Brackets**: Ships with Ayu 6.2.1 pre-installed so there is no wait on first launch. Parentheses, brackets, and braces each cycle independently through six nesting colors while ignoring strings and comments.
+- **Windows Light Mode Support**: The installer, folder picker, startup notices, native title bars (when split or toggled), standard Sublime dialogs, and single-file **Save Changes?** prompts all stay dark even when Windows uses Light Mode.
+- **Rounded Carets & Calm Editing Defaults**: Smooth fading rounded carets across line ends, inline positions, multiple cursors, and reversed selections; hot exit is disabled and closing the last tab closes its window cleanly.
+- **Safe Merging & One-Click Restore**: Merges settings, package lists, and key bindings safely, stops on conflicting custom files for manual review, and restores cleanly while preserving your editor and third-party packages.
 
-| Feature | Full | Appearance |
+## Profiles: Full vs. Appearance
+
+> **Choose Appearance to keep your current development setup.** Full mode modifies global LSP preferences and disables capabilities such as rename, go-to-definition, and references on the listed servers (servers may still analyze documents in the background). Java requires a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls), and some adapters may prompt for Node.js.
+
+| Feature | Full (`完整同款`) | Appearance (`仅外观`) |
 | --- | :---: | :---: |
-| Ayu Mirage, A File Icon and Simplified Chinese menus | ✓ | ✓ |
-| Compact controls, dark menus and colored brackets | ✓ | ✓ |
+| Ayu Mirage, A File Icon, and Simplified Chinese menus | ✓ | ✓ |
+| Compact tab controls, dark menus, and 6-color nested brackets | ✓ | ✓ |
 | Status bar and minimap hidden by default | ✓ | ✓ |
-| Rounded carets, multiple selections and dark save prompt | ✓ | ✓ |
-| Close the window with its last tab and start without previous tabs | ✓ | ✓ |
-| Wrap at window width and ConvertToUTF8 | ✓ | Unchanged |
-| Java, Python, JS/TS, HTML, CSS and JSON completion | ✓ | Unchanged |
-| **Ctrl + Alt + L** to format the current file, with Ruff for Python | ✓ | Unchanged |
-| Hide LSP diagnostics, hover and parameter hints, disable automatic formatting | ✓ | Unchanged |
+| Rounded carets, multi-selection carets, and dark save prompt | ✓ | ✓ |
+| Close window with its last tab; start clean without previous tabs | ✓ | ✓ |
+| Word wrap at window width and ConvertToUTF8 | ✓ | Unchanged |
+| Manual completion for Java, Python, JS/TS, HTML, CSS, and JSON | ✓ | Unchanged |
+| **Ctrl + Alt + L** file formatting (with Ruff for Python) | ✓ | Unchanged |
+| Hide LSP diagnostics, hover, and parameter hints; disable auto-formatting | ✓ | Unchanged |
 
-**Choose Appearance to keep your current development setup.** Full mode changes global LSP preferences and disables capabilities such as rename, definition lookup and references on the listed servers. Servers may still analyze documents in the background. Java needs a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls). Some adapters may prompt for Node.js.
+## Quick Start
 
-## Controls and limits
+1. Download and run **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** (Chinese UI; [release notes & SHA-256 checksums](https://github.com/mousensei/Sublime-Mirage/releases/latest)). No prior Sublime Text, Package Control, or Python installation is needed. If Sublime Text is running, save your files and close all windows first.
+2. Select **完整同款** (Full) or **仅外观** (Appearance). For a fresh install, click **更改位置** (Change location), pick a drive or parent folder, enter a new folder name, and click **确认位置** (Confirm) — e.g., drive D with the default name installs to `D:\Sublime Text (Mirage)`.
+3. Verify the target path and click **下载并安装** (Download and install), or **开始安装** (Install) if both components are already present.
+4. Click **启动编辑器** (Launch editor) once the theme is ready. Ayu Mirage is bundled; stay online while Package Control finishes installing Chinese menus, file icons, and selected language adapters (English menus or a native title bar may appear briefly).
 
-- Closing the last tab closes its window even with a folder open. The top-right **×** closes all tabs in that window and leaves other windows open.
-- Sublime prompts you to save, discard or cancel when there are unsaved changes. Both modes disable hot exit, so a normal restart opens without the previous tabs. Save work before upgrading.
-- Full mode turns off automatic completion popups. Press **Alt + /** to request suggestions and **Esc** to dismiss them. Existing shortcuts take priority. Appearance leaves completion alone.
-- Rounded carets fade in and out at line ends and inside text, including multiple and reversed selections. Read-only views, overwrite mode and drawing failures use native carets. Set `mirage_round_end` or `mirage_save_prompt` to `false` in Preferences to disable either feature.
+> Use the **Sublime Text (Mirage)** Start menu shortcut afterward so the launcher waits for the compact frame before showing the window.
 
-- Press **Ctrl + Alt + L** to format the whole file. Setup preserves existing user bindings for this shortcut or command. You can also press **Ctrl + Shift + P** and run `LSP: Format File`. For supported languages, use `LSP: Format Selection` to format a selection.
-- Pyright provides Python completion. [LSP-ruff](https://packagecontrol.io/packages/LSP-ruff) downloads Ruff on first use for manual formatting only. Full mode disables Ruff linting, quick fixes and import sorting. Automatic formatting on save, paste and typing stays off.
+<p align="center">
+  <img src="docs/installer.png" alt="Sublime Mirage installer UI in Ayu Mirage colors" width="760" />
+</p>
 
-- Drag empty tab space to move the window. Double-click to maximize or restore. Open the drop-down on the left or right-click the editor or tabs.
-- Press **Ctrl + Alt + Shift + T** to toggle the system title bar. Existing shortcuts take precedence. Search the command palette for **Toggle Title Bar** if the binding is occupied.
-- Splitting any window restores the native frame across all windows. Return every window to one group to resume. Changing themes also disables compact mode.
-- Six colors cycle independently for each delimiter type. Comments and strings are skipped. Coloring stops above 4,194,304 characters or 50,000 delimiter candidates.
-- If the helper exits unexpectedly, the system frame returns. Toggle compact mode off and on or restart after resolving the issue. Some dynamic third-party items may require native menus.
+### How the Installer Handles Your Environment
 
-## Windows light mode
+| Current Environment | Installer Action |
+| --- | --- |
+| No Sublime Text 4 detected | Downloads [official portable Build 4215](https://www.sublimetext.com/download) (Windows x64), installs per user, creates a Start menu shortcut, and installs Package Control |
+| Existing editor, missing Package Control | Installs [Package Control 4.2.8](https://github.com/sublimehq/package_control/releases/tag/4.2.8) without replacing your editor |
+| Both components present | Skips downloads, backs up your profile, and applies the preset |
 
-The installer, folder picker and startup notices stay dark in light mode. Select **更改目录** (Change folder), browse or paste a full path, then click **选择此目录** (Select this folder).
+- **Locations & Portable Profiles**: Defaults to `%LOCALAPPDATA%\Programs\Sublime Text (Mirage)` and creates a new target folder without touching existing files or folders. The last portable install path is recorded in `%LOCALAPPDATA%\Sublime Mirage\portable.txt` for detection and restore. Existing portable users can pick their `Data` folder via **更改目录** (Change directory) or switch between **使用已有配置** (Use existing profile) and **全新安装到其他位置** (Install elsewhere).
+- **Verification & Licensing**: Downloads are verified via SHA-256 before use (requires access to Sublime Text, GitHub, and Package Control). Auto-launch is restricted to verified Build 4215 binaries; open other builds manually. Sublime Text is free to evaluate and [requires a license for continued use](https://www.sublimetext.com/download). Setup never makes purchases or changes Windows default apps.
+- **Optional Font**: [Maple Mono NF CN](https://github.com/subframe7536/maple-font/releases) is optional; if missing, your current font family is kept and both profiles use font size 16.
 
-With Ayu Mirage active, native title bars stay dark when you split the editor or turn off the compact frame. The preset also requests dark title bars for standard dialogs on Sublime's UI thread. It releases its overrides when you change themes or unload the plugin and suspends them in high contrast mode.
+## Controls & Shortcuts Cheatsheet
 
-The standard **Save Changes?** prompt for a modified file gets a dark background and amber focus highlight. The original dialog handles input and saving. High contrast, unfamiliar layouts or rendering failures leave native controls visible. Open, Save As and other dialogs may still use light backgrounds. The preset leaves Windows personalization, the taskbar, elevation prompts and other apps alone.
+| Action / Shortcut | Behavior & Rules |
+| --- | --- |
+| Drag / double-click empty tab space | Move window / maximize or restore; left button opens the dropdown menu, and editor/tabs support dark context menus |
+| **Ctrl + Alt + Shift + T** | Toggle the native system title bar (preserves existing shortcuts; also available as **Toggle Title Bar** in the command palette) |
+| **Alt + /** and **Esc** | Request / dismiss completion manually in Full mode (auto-popups stay off; existing bindings win; untouched in Appearance mode) |
+| **Ctrl + Alt + L** | Format the entire file in Full mode (preserves existing bindings); also available via `LSP: Format File` or `LSP: Format Selection` |
+| Close last tab / top-right **×** | Closing the last tab closes that window even with a folder open; **×** closes all tabs in that window without affecting others |
+| `mirage_round_end` / `mirage_save_prompt` | Set either key to `false` in Preferences to disable rounded carets or the dark save prompt individually |
 
-## Repair opening files from Explorer
+- **Python Completion & Formatting**: Pyright handles completion while [LSP-ruff](https://packagecontrol.io/packages/LSP-ruff) downloads Ruff on first run strictly for manual formatting (linting, quick fixes, import sorting, and format-on-save/paste/type are disabled).
+- **Split View & Fallback**: Splitting any window restores native title bars across all windows until every window returns to a single group. Switching themes or an unexpected helper exit also restores the native frame automatically. Some dynamic third-party menu items may require native menus.
+- **Large-File & Caret Safeguards**: Bracket coloring skips files over `4,194,304` characters or `50,000` delimiter candidates. Read-only views, overwrite mode, and drawing failures automatically fall back to native carets.
 
-After a move or reinstall, setup can detect a missing Sublime Text command or an obsolete Mirage launcher. Review the editor path and click **修复打开命令** (Repair open command) or **跳过** (Skip). For an existing installation, run the new installer and click **修复双击打开** (Repair opening files) on the restore page without uninstalling first. If the portable folder moved, select its current `Data` directory first.
+## Optional File Launcher & Explorer Repair
 
-Repair points the current user's Sublime Text open command directly at the selected editor for all files using that command. Windows default app choices and custom commands are preserved. Restoring the preset keeps the editor and the repaired direct command. For files never associated with Sublime Text, use **Open with** in Explorer.
+### Repair Opening Files from Explorer
 
-## Optional file launcher
+After moving a portable copy or reinstalling, setup detects broken Sublime Text commands or obsolete Mirage launchers and prompts you to **修复打开命令** (Repair open command) or **跳过** (Skip). Existing installations can run the new installer and click **修复双击打开** (Repair opening files) on the restore page without uninstalling first (select your current `Data` folder first if moved).
 
-If setup detects a standard open command for this editor, you can opt in on the first launch prompt. Alternatively, press **Ctrl + Shift + P**, search for **Toggle File Launcher**, and confirm. Run the command again to disable it. Both profiles leave file associations alone by default.
+Repair points the current user's Sublime Text open command directly at the selected editor while keeping Windows default app choices and custom commands intact. Restoring the preset preserves the editor and the repaired direct command. For unassociated file types, use **Open with** in Explorer.
 
-- Requires a standard Windows open command for the current installation of Sublime Text. Custom commands and other editors are left alone. The default app selection stays intact.
-- On opt-in, the Windows .NET Framework compiler builds a launcher locally using the editor’s full set of icon sizes. The tool records the original command under `MirageLauncher` in the data directory and sets a per-user open command. Disabling or uninstalling removes that override while preserving later changes.
-- On a cold start the launcher waits for the compact frame, falling back to the native window after about 4 seconds. Launching sublime_text.exe directly or via an old shortcut bypasses the wait. The launcher checks for the same editor build next to a moved portable profile or, if the original is missing, in the last recorded install. If Windows cannot find the launcher itself, use the repair steps above.
+### Optional File Launcher (Opt-In)
 
-## Restore or upgrade
+When setup detects a standard open command for your editor, you can opt in on the first launch prompt or toggle it anytime via **Ctrl + Shift + P** -> **Toggle File Launcher**. Neither profile alters file associations by default.
 
-Exit Sublime, run **Sublime-Mirage-Setup.exe** again, select the same data directory and click **卸载并还原** (Uninstall and restore). This also works with v1.0.0 backups. Restore before switching profiles, then run setup again.
+- Applies only to files using a standard Windows open command for the current Sublime Text installation; custom commands, other editors, and default app selections remain untouched.
+- On opt-in, Windows' built-in .NET Framework compiler builds a local launcher embedding your editor's full icon set, stores the original command under `MirageLauncher` in your data directory, and sets a per-user override. Disabling or uninstalling removes the override while preserving later edits.
+- On cold start, the launcher waits for the compact frame and falls back to the native window after ~4 seconds. Running `sublime_text.exe` directly or via old shortcuts bypasses the wait. The launcher tracks the same build if moved alongside a portable profile and checks the last recorded install if the original path is missing.
 
-To upgrade, restore with the new installer first, then run it again and select your preferred profile.
+## Rules, Boundaries, Restore & Upgrade
 
-Restoring the preset keeps the editor, shortcut and Package Control. Existing users can keep their setup. Automatic component installation is exclusive to the EXE. The alternate script ZIP requires an existing editor and Package Control.
+- **Windows Light Mode Boundaries**: The standard single-file **Save Changes?** prompt is styled dark while the native dialog handles input and saving. High contrast mode, unfamiliar layouts, or rendering errors fall back to native controls and suspend title-bar overrides. Open, Save As, and other dialogs may still render light. Windows personalization, the taskbar, elevation prompts, and other apps are never modified.
+- **Backup & Merging**: Standard installs use `%APPDATA%\Sublime Text` and portable copies use their adjacent `Data` directory. Originals and rollback metadata live in `Sublime-Mirage-Backup` inside that directory (kept locally with a timestamp after rollback). Rewritten JSON settings are normalized (original comments stay in the backup), and conflicting custom theme or code files halt installation for manual review.
+- **Hot Exit Disabled**: Both profiles disable hot exit so normal restarts open clean; unsaved files still trigger save/discard/cancel prompts. Save your work before upgrading.
+- **Restore & Upgrade**: Exit Sublime Text, run **Sublime-Mirage-Setup.exe**, select the original data directory, and click **卸载并还原** (Uninstall and restore; also supports v1.0.0 script backups). Always restore before switching profiles or upgrading with a new installer. Unmodified files are restored byte-for-byte, later setting edits are preserved where possible, modified plugin files are kept with a warning, and the editor, Start menu shortcut, Package Control, third-party packages, fonts, and dev tools remain intact.
+- **Signing & Checksums**: Automatic component setup is exclusive to the EXE; the script ZIP requires an existing editor and Package Control. Release binaries are unsigned — download only from this repository and verify against `SHA256SUMS.txt`, or inspect the source and build locally.
 
-- Standard installs use `%APPDATA%\Sublime Text` and portable copies use their adjacent `Data` directory. The installer saves originals under `Sublime-Mirage-Backup` inside that directory. After rollback the backup is retained with a timestamp. Keep these local.
-- Setup merges settings, package lists, shortcuts and tab context entries. Rewritten settings use normalized JSON. Original comments are in the backup. Conflicting custom code or theme files stop installation for manual review.
-- Unmodified files are restored byte for byte. The installer tries to preserve later edits to settings and keeps modified plugin files with a warning. It does not directly delete third-party packages, fonts or developer tools. Package-generated files may remain.
-- The bundle is unsigned. Use a trusted source and verify the release SHA-256. You can also review the source and build locally.
+## Source, Tests & Credits
 
-## Source and tests
-
-The Windows One-Click Installer includes a private Python runtime for the window helper. Source users need x64 Python 3.10+ with Tk. Tested on Windows 11 with Sublime Text build 4215, Ayu 6.2.1 and Python 3.12. For portable installs, append `--data "D:\Sublime Text\Data"` pointing to the directory containing `Packages`. Exit the corresponding instance first.
+The Windows installer bundles a private Python runtime for the window helper. Running from source requires Windows x64 Python 3.10+ with Tk. Tested on **Windows 11 · Sublime Text Build 4215 · Ayu 6.2.1 · Python 3.12**. For portable copies, pass `--data "D:\Sublime Text\Data"` pointing to the directory containing `Packages` after closing that instance.
 
 ```powershell
+# Apply Appearance mode (use full for Full mode, uninstall to restore)
 py -3 -I -B mirage.py appearance
-# Other modes are full and uninstall
+
+# Run unit tests
 py -3 -I -B -m unittest discover -s tests -v
 ```
 
-[Windows builds](docs/RELEASE.md) · [Third-party notices](NOTICE.md) · [简体中文](README.md)
+- [Building Windows Releases](docs/RELEASE.md)
+- [Third-Party Notices](NOTICE.md)
+- License: [MIT License](LICENSE) (applies to this project's own code, templates, docs, and custom artwork; Sublime Text, Ayu, and third-party packages retain their respective licenses)
+- Language: [简体中文](README.md)
