@@ -21,7 +21,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/preview-hero.png" alt="Sublime Mirage compact tab bar, dark context menu, and depth-colored brackets" width="900" />
+  <img src="docs/preview-editor.png" alt="Sublime Mirage compact tab bar, dark context menu, and depth-colored brackets" width="900" />
   <br />
   <sub><em>Layout and bracket-color illustration. Actual rendering depends on your font, DPI scaling, and language plugins.</em></sub>
 </p>

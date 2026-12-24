@@ -21,7 +21,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/preview-hero.png" alt="Sublime Mirage 紧凑标签栏、深色菜单与彩虹括号效果示意" width="900" />
+  <img src="docs/preview-editor.png" alt="Sublime Mirage 紧凑标签栏、深色菜单与彩虹括号效果示意" width="900" />
   <br />
   <sub><em>布局与括号配色示意；字体、系统缩放与语言插件会影响实际渲染效果。</em></sub>
 </p>
