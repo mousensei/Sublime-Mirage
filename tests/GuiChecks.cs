@@ -117,6 +117,10 @@ class GuiChecks
             Check(data.Installed==(mode!="uninstall"),"backup");
             Check(step==100 && events>30,"progress");
             Check(File.Exists(Path.Combine(folder,"Packages","User","LSP.sublime-settings"))==(mode=="full"),"preset");
+            string userDir=Path.GetDirectoryName(prefs);
+            Check(File.Exists(Path.Combine(userDir,"LSP-ruff.sublime-settings"))==(mode=="full"),"Ruff profile");
+            string keymap=Path.Combine(userDir,"Default (Windows).sublime-keymap");
+            Check((File.Exists(keymap) && File.ReadAllText(keymap).Contains("ctrl+alt+l"))==(mode=="full"),"format key");
             if(!data.Installed)Check(File.ReadAllText(prefs)==original,"rollback");
             Console.WriteLine("Passed "+mode+" with "+events+" progress reports");
         }

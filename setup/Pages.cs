@@ -24,7 +24,7 @@ namespace MirageSetup
                     Title(g,"选择安装方式",profile.Need==Requirement.Editor?
                         "将从官网下载评估版。持续使用 Sublime Text 需购买许可。":
                         "安装前自动备份配置，以后可用本程序还原。");
-                    Art.Label(g,appearance?"仅调整外观，不更改自动换行、编码和语言服务。":"完整模式只保留 LSP 补全，关闭诊断提示、自动格式化和定义跳转。",
+                    Art.Label(g,appearance?"仅调整外观，不更改自动换行、编码和语言服务。":"Ctrl + Alt + L 手动格式化。关闭诊断提示、自动格式化和定义跳转。",
                         322,286,510,28,13,appearance?Art.Dim:Art.Gold);
                 }else{
                     Title(g,"卸载并还原","此目录已经安装过 Sublime Mirage。");

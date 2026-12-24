@@ -28,6 +28,7 @@ FULL = [
     "LSP-jdtls",
     "LSP-json",
     "LSP-pyright",
+    "LSP-ruff",
     "LSP-typescript",
 ]
 MISSING = object()
@@ -162,6 +163,21 @@ def command_python():
         return None
 
 
+def shortcut_taken(current, binding):
+    # Preserve user shortcuts, including the first key of multi-step bindings.
+    chord = set(binding["keys"][0].split("+"))
+    for entry in current:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("command") == binding["command"]:
+            return True
+        keys = entry.get("keys")
+        if isinstance(keys, list) and keys and isinstance(keys[0], str):
+            if set(keys[0].lower().split("+")) == chord:
+                return True
+    return False
+
+
 def prepare(root, mode):
     plan = {}
 
@@ -219,15 +235,18 @@ def prepare(root, mode):
     current = decode(keymap) if keymap is not None else []
     if not isinstance(current, list):
         raise ValueError("Bad keymap")
-    binding = config("keys.json")[0]
-    if not any(
-        isinstance(k, dict)
-        and (k.get("keys") == binding["keys"] or k.get("command") == binding["command"])
-        for k in current
-    ):
-        add(USER / KEYS, dump(current + [binding]), True)
-    else:
-        print("Existing shortcut preserved. Use command palette: Toggle Title Bar.")
+    updated = current.copy()
+    for binding in config("keys.json"):
+        formatting = binding["command"] == "lsp_format_document"
+        if formatting and mode != "full":
+            continue
+        if shortcut_taken(updated, binding):
+            label = "LSP: Format File" if formatting else "Toggle Title Bar"
+            print("Existing shortcut preserved. Use command palette:", label)
+        else:
+            updated.append(binding)
+    if updated != current:
+        add(USER / KEYS, dump(updated), True)
     pc = read(root / USER / PC)
     installed = decode(pc).get("installed_packages", []) if pc is not None else []
     if not isinstance(installed, list):
@@ -263,6 +282,8 @@ def prepare(root, mode):
             options = config("capabilities.json")
             if pkg == "LSP-json":
                 options["disabled_capabilities"]["completionProvider"] = {"triggerCharacters": True}
+            elif pkg == "LSP-ruff":
+                options = merge(options, config("ruff.json"))
             settings(pkg + ".sublime-settings", options)
         for program in ["node", "java"]:
             if not shutil.which(program):

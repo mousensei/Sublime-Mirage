@@ -37,11 +37,15 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 | Compact controls, dark menus and colored brackets | ✓ | ✓ |
 | Wrap at window width and ConvertToUTF8 | ✓ | Unchanged |
 | Java, Python, JS/TS, HTML, CSS and JSON completion | ✓ | Unchanged |
+| **Ctrl + Alt + L** to format the current file, with Ruff for Python | ✓ | Unchanged |
 | Hide LSP diagnostics, hover and parameter hints, disable automatic formatting | ✓ | Unchanged |
 
 **Choose Appearance to keep your current development setup.** Full mode changes global LSP preferences and disables capabilities such as rename, definition lookup and references on the listed servers. Servers may still analyze documents in the background. Java needs a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls). Some adapters may prompt for Node.js.
 
 ## Controls and limits
+
+- Press **Ctrl + Alt + L** to format the whole file. Setup preserves existing user bindings for this shortcut or command. You can also press **Ctrl + Shift + P** and run `LSP: Format File`. For supported languages, use `LSP: Format Selection` to format a selection.
+- Pyright provides Python completion. [LSP-ruff](https://packagecontrol.io/packages/LSP-ruff) downloads Ruff on first use for manual formatting only. Full mode disables Ruff linting, quick fixes and import sorting. Automatic formatting on save, paste and typing stays off.
 
 - Drag empty tab space to move the window. Double-click to maximize or restore. Open the drop-down on the left or right-click the editor or tabs.
 - Press **Ctrl + Alt + Shift + T** to toggle the system title bar. Existing shortcuts take precedence. Search the command palette for **Toggle Title Bar** if the binding is occupied.
@@ -60,6 +64,8 @@ Windows may still draw light content inside Open, Save As and confirmation dialo
 ## Restore or upgrade
 
 Exit Sublime, run **Sublime-Mirage-Setup.exe** again, select the same data directory and click **卸载并还原** (Uninstall and restore). This also works with v1.0.0 backups. Restore before switching profiles, then run setup again.
+
+To get manual formatting when upgrading from an older version, restore with the new installer, then run it again and choose **完整同款** (Full).
 
 Restoring the preset keeps the editor, shortcut and Package Control. Existing users can keep their setup. Automatic component installation is exclusive to the EXE. The alternate script ZIP requires an existing editor and Package Control.
 

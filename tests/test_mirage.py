@@ -70,12 +70,56 @@ class Install(unittest.TestCase):
         m.install(self.root, "full")
         self.assertTrue(m.decode(self.prefs.read_bytes())["word_wrap"])
         self.assertEqual(m.decode(self.prefs.read_bytes())["url"], "https://test/a//x")
-        self.assertEqual(len(list(self.user.glob("LSP*.sublime-settings"))), 7)
+        self.assertEqual(len(list(self.user.glob("LSP*.sublime-settings"))), 8)
         self.assertIn("custom", m.decode(self.pc.read_bytes())["installed_packages"])
         with self.assertRaises(ValueError):
             m.install(self.root, "appearance")
         m.uninstall(self.root)
         self.assertEqual(original, {p.name: p.read_bytes() for p in self.user.iterdir()})
+
+    def test_manual_formatting(self):
+        ruff = self.user / "LSP-ruff.sublime-settings"
+        original = m.dump({"initialization_options": {"settings.lineLength": 100, "settings.lint.enable": True}})
+        ruff.write_bytes(original)
+        java = self.user / "LSP-jdtls.sublime-settings"
+        disabled = m.dump({"disabled_capabilities": {"documentFormattingProvider": True}})
+        java.write_bytes(disabled)
+        m.install(self.root, "full")
+        self.assertIn("LSP-ruff", m.decode(self.pc.read_bytes())["installed_packages"])
+        bindings = m.decode((self.user / m.KEYS).read_bytes())
+        self.assertIn({"keys": ["ctrl+alt+l"], "command": "lsp_format_document"}, bindings)
+        self.assertEqual(len(bindings), 2)
+        for path in self.user.glob("LSP-*.sublime-settings"):
+            caps = m.decode(path.read_bytes())["disabled_capabilities"]
+            self.assertFalse(caps.get("documentFormattingProvider"))
+            self.assertFalse(caps.get("documentRangeFormattingProvider"))
+            self.assertTrue(caps["documentOnTypeFormattingProvider"])
+        config = m.decode(ruff.read_bytes())
+        for key in ("completionProvider", "diagnosticProvider", "codeActionProvider", "hoverProvider", "executeCommandProvider"):
+            self.assertTrue(config["disabled_capabilities"][key])
+        options = config["initialization_options"]
+        self.assertEqual(options["settings.lineLength"], 100)
+        for key in ("lint.enable", "organizeImports", "fixAll", "codeAction.fixViolation.enable",
+                    "codeAction.disableRuleComment.enable"):
+            self.assertIs(options["settings." + key], False)
+        lsp = m.decode((self.user / "LSP.sublime-settings").read_bytes())
+        for key in ("lsp_format_on_save", "lsp_format_on_paste", "format_on_type"):
+            self.assertIs(lsp[key], False)
+        m.uninstall(self.root)
+        self.assertEqual(ruff.read_bytes(), original)
+        self.assertEqual(java.read_bytes(), disabled)
+
+    def test_independent_shortcut_conflicts(self):
+        keys = self.user / m.KEYS
+        for chord, added in (("alt+ctrl+l", "toggle_compact_window_frame"),
+                             ("ctrl+alt+shift+t", "lsp_format_document")):
+            with self.subTest(chord=chord):
+                original = m.dump([{"keys": [chord], "command": "mine"}])
+                keys.write_bytes(original)
+                m.install(self.root, "full")
+                self.assertEqual([b["command"] for b in m.decode(keys.read_bytes())], ["mine", added])
+                m.uninstall(self.root)
+                self.assertEqual(keys.read_bytes(), original)
 
     def test_edits_and_key_conflicts(self):
         keys = self.user / m.KEYS
@@ -84,6 +128,8 @@ class Install(unittest.TestCase):
         m.install(self.root, "appearance")
         self.assertEqual(keys.read_bytes(), before)
         self.assertFalse((self.user / "LSP.sublime-settings").exists())
+        self.assertFalse((self.user / "LSP-ruff.sublime-settings").exists())
+        self.assertNotIn("LSP-ruff", m.decode(self.pc.read_bytes())["installed_packages"])
         new = m.decode(self.prefs.read_bytes())
         new.update(font_size=20, user_added="ok")
         self.prefs.write_bytes(m.dump(new))

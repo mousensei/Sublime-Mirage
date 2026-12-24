@@ -1,0 +1,13 @@
+{
+  "initialization_options": {
+    "settings.lint.enable": false,
+    "settings.organizeImports": false,
+    "settings.fixAll": false,
+    "settings.codeAction.fixViolation.enable": false,
+    "settings.codeAction.disableRuleComment.enable": false
+  },
+  "disabled_capabilities": {
+    "completionProvider": true,
+    "executeCommandProvider": true
+  }
+}

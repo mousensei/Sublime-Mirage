@@ -45,11 +45,15 @@ Windows 负责绘制的“打开”“另存为”和确认框内部仍可能是
 | 紧凑标签栏、深色菜单、彩虹括号 | ✓ | ✓ |
 | 按窗口宽度自动换行、ConvertToUTF8 | ✓ | 保留原设置 |
 | Java、Python、JS/TS、HTML、CSS、JSON 补全 | ✓ | 保留原设置 |
+| 按 **Ctrl + Alt + L** 格式化当前文件，Python 使用 Ruff | ✓ | 保留原设置 |
 | 隐藏 LSP 诊断、悬停、参数提示，关闭自动格式化 | ✓ | 保留原设置 |
 
 **已有开发环境建议选择「仅外观」。** 完整预设会更改全局 LSP 设置，并关闭所列语言的重命名、跳转定义、查找引用等能力。语言服务器仍可能在后台分析文件。Java 需另备适用于 [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls) 的 JDK，部分服务器会提示安装 Node.js。
 
 ## 平时怎么用
+
+- **Ctrl + Alt + L** 格式化整个文件。若用户快捷键已占用或已绑定格式化命令，安装器会保留原绑定。也可以按 **Ctrl + Shift + P** 运行 `LSP: Format File`。只想整理选中部分时，在支持选区格式化的语言中运行 `LSP: Format Selection`。
+- Python 补全由 Pyright 提供。[LSP-ruff](https://packagecontrol.io/packages/LSP-ruff) 首次启动时需要联网安装 Ruff，只用于手动格式化。预设关闭 Ruff 检查、快速修复和导入排序，保存、粘贴或输入时不会自动格式化。
 
 - 拖动标签栏空白处移动窗口，双击空白处最大化或还原。左侧菜单按钮展开下拉菜单，编辑区和标签支持深色右键菜单。
 - **Ctrl + Alt + Shift + T** 切换系统标题栏。快捷键冲突时保留原绑定，在命令面板搜索 **Toggle Title Bar**。
@@ -61,7 +65,7 @@ Windows 负责绘制的“打开”“另存为”和确认框内部仍可能是
 
 退出 Sublime Text，再次运行 **Sublime-Mirage-Setup.exe**。选中原数据目录，点击 **卸载并还原**。同样支持 v1.0.0 脚本创建的备份。切换模式前先还原，再重新打开安装程序。
 
-还原保留编辑器、开始菜单快捷方式和 Package Control。已装好旧版的用户可以继续使用现有配置。仅 EXE 支持自动补齐组件，脚本 ZIP 仍需提前安装编辑器和 Package Control。
+从旧版升级时，先用新版安装器还原，再重新运行并选择 **完整同款**，即可使用手动格式化。还原会保留编辑器、开始菜单快捷方式和 Package Control。仅 EXE 支持自动补齐组件，脚本 ZIP 仍需提前安装编辑器和 Package Control。
 
 - 常规安装的数据目录是 `%APPDATA%\Sublime Text`，便携版使用程序旁的 `Data`。安装前的配置和撤销记录存放在该目录的 `Sublime-Mirage-Backup`，撤销后添加时间戳保留。备份仅供本机使用。
 - 脚本合并设置、Package Control 插件清单、快捷键和标签右键菜单。修改的设置文件会重新排版，原注释留在备份里。若检测到不同内容的同名自定义主题或代码，安装将停止，先自行备份并处理冲突。
