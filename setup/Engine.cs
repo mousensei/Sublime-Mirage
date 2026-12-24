@@ -9,60 +9,95 @@ using Microsoft.Win32;
 
 namespace MirageSetup
 {
-    internal enum Requirement { Ready, Windows, Editor, Profile, Packages, Running, Incomplete }
+    internal enum Requirement { Ready, Windows, Editor, Profile, Packages, Running, Incomplete, Occupied }
 
     internal sealed class Profile
     {
         public static readonly string DefaultRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sublime Text");
-        public string Root = DefaultRoot;
-        public bool Installed;
+        public string Root=DefaultRoot;
+        public string PortableDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Programs","Sublime Text (Mirage)");
+        public string Programs=Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+        public string Editor;
+        public bool Installed,MissingManager,Manual;
         public Requirement Need;
+        public Func<bool> IsRunning=EditorRunning;
+        public bool CanProceed {get {return Need==Requirement.Ready || Need==Requirement.Editor ||
+            Need==Requirement.Profile || Need==Requirement.Packages;}}
+        public bool IsPortable {get {return Root.Equals(Path.Combine(PortableDir,"Data"),StringComparison.OrdinalIgnoreCase);}}
 
-        static bool InstalledEditor()
+        static bool IsEditor(string path)
         {
-            foreach (var folder in new [] { Environment.SpecialFolder.ProgramFiles,
-                Environment.SpecialFolder.LocalApplicationData })
-                if (File.Exists(Path.Combine(Environment.GetFolderPath(folder),"Sublime Text","sublime_text.exe")))
-                    return true;
-            foreach (var hive in new [] {"HKEY_CURRENT_USER", "HKEY_LOCAL_MACHINE"})
-            {
-                string key = hive + @"\SOFTWARE\Microsoft\Windows\CurrentVersion\";
-                var path = Registry.GetValue(key+@"App Paths\sublime_text.exe","",null) as string;
-                if (path!=null && File.Exists(path.Trim('"'))) return true;
-                var dir = Registry.GetValue(key+@"Uninstall\Sublime Text_is1","InstallLocation",null) as string;
-                if (dir!=null && File.Exists(Path.Combine(dir,"sublime_text.exe"))) return true;
+            if(!File.Exists(path))return false;
+            var info=FileVersionInfo.GetVersionInfo(path);
+            return info.ProductName=="Sublime Text" && info.FileMajorPart>=4;
+        }
+
+        static string InstalledEditor()
+        {
+            foreach(var hive in new[]{"HKEY_CURRENT_USER","HKEY_LOCAL_MACHINE"})
+            foreach(var prefix in new[]{@"\SOFTWARE\",@"\SOFTWARE\WOW6432Node\"}){
+                string key=hive+prefix+@"Microsoft\Windows\CurrentVersion\";
+                var path=Registry.GetValue(key+@"App Paths\sublime_text.exe","",null) as string;
+                if(path!=null && IsEditor(path.Trim('"')))return path.Trim('"');
+                var dir=Registry.GetValue(key+@"Uninstall\Sublime Text_is1","InstallLocation",null) as string;
+                if(dir!=null && IsEditor(Path.Combine(dir,Bootstrap.EditorFile)))return Path.Combine(dir,Bootstrap.EditorFile);
             }
-            return false;
+            var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            foreach(var folder in new[]{Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                local,Path.Combine(local,"Programs")}){
+                var path=Path.Combine(folder,"Sublime Text",Bootstrap.EditorFile);
+                if(IsEditor(path))return path;
+            }
+            return null;
         }
 
         public static bool EditorRunning()
         {
-            var processes = Process.GetProcessesByName("sublime_text");
-            foreach (var p in processes) p.Dispose();
+            var processes=Process.GetProcessesByName("sublime_text");
+            foreach(var p in processes)p.Dispose();
             return processes.Length>0;
         }
 
         public void Scan()
         {
-            bool running=EditorRunning();
-            Evaluate(Environment.OSVersion.Version.Build, running, running || InstalledEditor());
+            string normal=InstalledEditor();
+            string portable=Path.Combine(PortableDir,Bootstrap.EditorFile);
+            var portableRoot=Path.Combine(PortableDir,"Data");
+            if(!Manual){
+                if(File.Exists(Path.Combine(DefaultRoot,@"Sublime-Mirage-Backup\manifest.json")))
+                    Root=DefaultRoot;
+                else if(File.Exists(Path.Combine(portableRoot,@"Sublime-Mirage-Backup\manifest.json")) || normal==null)
+                    Root=portableRoot;
+                else Root=Directory.Exists(Path.Combine(Path.GetDirectoryName(normal),"Data")) ?
+                    Path.Combine(Path.GetDirectoryName(normal),"Data") : DefaultRoot;
+            }
+            Editor=IsPortable ? portable : Root.Equals(DefaultRoot,StringComparison.OrdinalIgnoreCase) ?
+                normal : Path.Combine(Path.GetDirectoryName(Root) ?? Root,Bootstrap.EditorFile);
+            bool found=IsEditor(Editor);
+            if(!found) Editor=null;
+            Evaluate(Environment.OSVersion.Version.Build,IsRunning(),found || (Manual && !IsPortable));
         }
 
-        public void Evaluate(int build, bool running, bool found)
+        public void Evaluate(int build,bool running,bool found)
         {
             var backup=Path.Combine(Root,"Sublime-Mirage-Backup");
             Installed=File.Exists(Path.Combine(backup,"manifest.json"));
             bool profile=Directory.Exists(Path.Combine(Root,"Packages"));
-            bool pc=File.Exists(Path.Combine(Root,@"Installed Packages\Package Control.sublime-package"))
-                || Directory.Exists(Path.Combine(Root,@"Packages\Package Control"));
-            if (build<22000) Need=Requirement.Windows;
-            else if (Directory.Exists(backup) && !Installed) Need=Requirement.Incomplete;
-            else if (!Installed && !profile) Need=found ? Requirement.Profile : Requirement.Editor;
-            else if (!Installed && !pc) Need=Requirement.Packages;
-            else Need=running ? Requirement.Running : Requirement.Ready;
+            MissingManager=!File.Exists(Path.Combine(Root,Bootstrap.ManagerFile))
+                && !Directory.Exists(Path.Combine(Root,@"Packages\Package Control"));
+            if(build<22000)Need=Requirement.Windows;
+            else if(running)Need=Requirement.Running;
+            else if(Directory.Exists(backup) && !Installed)Need=Requirement.Incomplete;
+            else if(!Installed && !found)Need=Directory.Exists(PortableDir) || File.Exists(PortableDir) ?
+                Requirement.Occupied : Requirement.Editor;
+            else if(!Installed && MissingManager)Need=Requirement.Packages;
+            else if(!Installed && !profile)Need=Requirement.Profile;
+            else Need=Requirement.Ready;
         }
     }
+
 
     internal static class Engine
     {
@@ -99,7 +134,7 @@ namespace MirageSetup
             if (error.Contains("Permission") || error.Contains("Access is denied")) return "无法写入配置目录。请检查文件权限，并关闭占用文件的程序。";
             if (error.Contains("space left") || error.Contains("112]")) return "磁盘空间不足，请清理空间后重试。";
             if (error.Contains("Backup exists")) return "检测到备份，请先卸载并还原旧版。";
-            if (error.Contains("Package Control")) return "请在 Sublime Text 中安装 Package Control，完成后退出编辑器。";
+            if (error.Contains("Package Control")) return "无法写入 Package Control，请关闭编辑器并重新检测。";
             return "请检查数据目录和配置文件。\n"+error;
         }
 

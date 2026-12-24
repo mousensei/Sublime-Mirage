@@ -10,8 +10,8 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.1.0.0")]
-[assembly:AssemblyFileVersion("1.1.0.0")]
+[assembly:AssemblyVersion("1.2.0.0")]
+[assembly:AssemblyFileVersion("1.2.0.0")]
 
 namespace MirageSetup
 {
@@ -24,9 +24,9 @@ namespace MirageSetup
         readonly Profile profile;
         readonly float scale;
         readonly ToolTip tips=new ToolTip();
-        internal Choice full,theme,primary,back,change,help;
+        internal Choice full,theme,primary,back,change,help,launch;
         internal ScreenMode page;
-        internal bool appearance,restoring;
+        internal bool appearance,restoring,started;
         internal string message="",stage="";
         internal int percent;
         string status, action;
@@ -48,6 +48,9 @@ namespace MirageSetup
             theme=Add("theme","仅外观","中文菜单、紧凑标签栏和彩虹括号，保留原有补全设置",322,198,500,82,()=>Choose(true));
             help=Add("link","","",701,332,121,32,HelpClick);
             change=Add("link","更改目录","",728,376,94,32,ChangeFolder);
+            launch=Add("check","完成后启动 Sublime Text","自动打开编辑器，联网安装插件",319,462,230,41,ToggleLaunch);
+            launch.AccessibleRole=AccessibleRole.CheckButton;
+            ToggleLaunch();
             back=Add("back","取消","",558,461,100,43,GoBack);
             primary=Add("primary","开始安装","",670,461,152,43,Next);
             AcceptButton=primary;
@@ -88,12 +91,20 @@ namespace MirageSetup
             Invalidate(true);
         }
 
+        internal void ToggleLaunch()
+        {
+            launch.Selected=!launch.Selected;
+            launch.AccessibleName=launch.Text+(launch.Selected?"，已选":"，未选");
+            launch.Invalidate();
+        }
+
         internal void RefreshStatus()
         {
             switch(profile.Need){
-                case Requirement.Editor:status="未检测到 Sublime Text 4"; action="前往官网下载";break;
-                case Requirement.Profile:status="请先打开一次 Sublime Text 4，再退出";action="查看步骤";break;
-                case Requirement.Packages:status="未检测到 Package Control";action="安装指引";break;
+                case Requirement.Editor:status="将安装 Sublime Text 4 便携版和 Package Control"; action="安装详情";break;
+                case Requirement.Profile:status="将初始化 Sublime Text 配置目录";action="";break;
+                case Requirement.Packages:status="已找到编辑器，将自动安装 Package Control";action="安装详情";break;
+                case Requirement.Occupied:status="便携版目标目录已被占用，请检查目录或手动选择已有配置";action="";break;
                 case Requirement.Windows:status="此版本需要 Windows 11 x64"; action="";break;
                 case Requirement.Incomplete:status="现有备份缺失清单，请检查备份目录";action="";break;
                 case Requirement.Running:status="请保存文件并退出所有 Sublime Text 窗口";action="";break;
@@ -109,12 +120,13 @@ namespace MirageSetup
             bool home=page==ScreenMode.Select || page==ScreenMode.Restore;
             full.Visible=theme.Visible=page==ScreenMode.Select;
             change.Visible=home;
+            launch.Visible=page==ScreenMode.Select && (profile.Editor!=null || profile.Need==Requirement.Editor);
             help.Visible=home && action!="";
             help.Text=help.AccessibleName=action;
             back.Visible=home || page==ScreenMode.Error || page==ScreenMode.Help;
             primary.Visible=page!=ScreenMode.Progress;
             string label="完成";
-            if(home) label=profile.Need!=Requirement.Ready?"重新检测":profile.Installed?"卸载并还原":"开始安装";
+            if(home) label=!profile.CanProceed?"重新检测":profile.Installed?"卸载并还原":profile.MissingManager?"下载并安装":"开始安装";
             if(page==ScreenMode.Error || page==ScreenMode.Help)label="返回并检测";
             primary.Text=primary.AccessibleName=label;
             if(primary.Visible)primary.Focus();
@@ -136,11 +148,7 @@ namespace MirageSetup
 
         void HelpClick()
         {
-            try {
-                if(profile.Need==Requirement.Editor)
-                    Process.Start(new ProcessStartInfo("https://www.sublimetext.com/download"){UseShellExecute=true});
-                else SetPage(ScreenMode.Help);
-            }catch(Exception ex){ Failure(ex); }
+            SetPage(ScreenMode.Help);
         }
 
         void ChangeFolder()
@@ -150,11 +158,19 @@ namespace MirageSetup
                 browse.SelectedPath=profile.Root;
                 browse.ShowNewFolderButton=false;
                 if(browse.ShowDialog(this)==DialogResult.OK){
-                    if(!Directory.Exists(Path.Combine(browse.SelectedPath,"Packages"))){
+                    string candidate=browse.SelectedPath;
+                    if(File.Exists(Path.Combine(candidate,Bootstrap.EditorFile)))
+                        candidate=Directory.Exists(Path.Combine(candidate,"Data")) ?
+                            Path.Combine(candidate,"Data") : Profile.DefaultRoot;
+                    bool portable=Path.GetFileName(candidate).Equals("Data",StringComparison.OrdinalIgnoreCase)
+                        && File.Exists(Path.Combine(Path.GetDirectoryName(candidate) ?? candidate,Bootstrap.EditorFile));
+                    if(!portable && !candidate.Equals(Profile.DefaultRoot,StringComparison.OrdinalIgnoreCase)
+                            && !Directory.Exists(Path.Combine(candidate,"Packages"))){
                         message="请选择包含 Packages 的数据目录。便携版通常使用安装目录下的 Data 文件夹。";
                         SetPage(ScreenMode.Error);return;
                     }
-                    profile.Root=browse.SelectedPath;
+                    profile.Manual=true;
+                    profile.Root=candidate;
                     Rescan();
                 }
             }
@@ -172,21 +188,28 @@ namespace MirageSetup
             if(page==ScreenMode.Done){ Close();return; }
             bool installPage=page==ScreenMode.Select || page==ScreenMode.Restore;
             var old=profile.Need;
+            string oldRoot=profile.Root, oldEditor=profile.Editor;
             bool wasInstalled=profile.Installed;
             try{
                 profile.Scan();
-                if(!installPage || wasInstalled!=profile.Installed || old!=Requirement.Ready || profile.Need!=Requirement.Ready){
+                if(!installPage || wasInstalled!=profile.Installed || old!=profile.Need || oldRoot!=profile.Root || oldEditor!=profile.Editor || !profile.CanProceed){
                     RefreshStatus();return;
                 }
                 restoring=profile.Installed;
                 string mode=restoring?"uninstall":appearance?"appearance":"full";
+                bool autoStart=launch.Visible && launch.Selected;
+                started=false;
                 stage="正在准备安装文件";percent=0;
                 SetPage(ScreenMode.Progress);
                 IProgress<Tuple<int,string>> notify=new Progress<Tuple<int,string>>(v=>{
                     if(page!=ScreenMode.Progress)return;
                     percent=v.Item1;stage=v.Item2;Invalidate();
                 });
-                message=await Task.Run(()=>Engine.Run(profile.Root,mode,(n,t)=>notify.Report(Tuple.Create(n,t))));
+                message=await Task.Run(()=>Bootstrap.Install(profile,mode,(n,t)=>notify.Report(Tuple.Create(n,t))));
+                if(!restoring && autoStart){
+                    try{Bootstrap.StartEditor(profile.Editor);started=true;}
+                    catch(Exception){message+=" 请手动打开 Sublime Text 完成插件安装。";}
+                }
                 SetPage(ScreenMode.Done);
             }catch(Exception ex){Failure(ex);}
         }
@@ -197,6 +220,7 @@ namespace MirageSetup
         [STAThread]
         static void Main()
         {
+            System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             bool created;

@@ -21,6 +21,7 @@ class GuiChecks
                 bool hidden = form.page==ScreenMode.Progress ||
                     ((c==form.full || c==form.theme) && form.page!=ScreenMode.Select) ||
                     (c==form.help && (form.help.Text=="" || form.page==ScreenMode.Help)) ||
+                    (c==form.launch && form.page!=ScreenMode.Select) ||
                     (c==form.change && form.page!=ScreenMode.Select && form.page!=ScreenMode.Restore) ||
                     (c==form.back && form.page==ScreenMode.Done);
                 if(!hidden)c.DrawToBitmap(bmp,c.Bounds);
@@ -30,25 +31,33 @@ class GuiChecks
     }
     [STAThread]
     static void Main(string[] args){
+        System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
         Out=args[0];
         Application.EnableVisualStyles();
         var data=new Profile{Need=Requirement.Ready};
         using(var win=new Setup(data,1f)){
             Picture(win,"installer");
             win.Choose(true);
-            data.Need=Requirement.Packages;win.RefreshStatus();
+            data.Need=Requirement.Packages;data.MissingManager=true;win.RefreshStatus();
+            Check(win.primary.Text=="下载并安装","manager-only UI");
             Picture(win,"need");
             win.SetPage(ScreenMode.Help);Picture(win,"guide");
-            data.Need=Requirement.Ready;data.Installed=true;win.RefreshStatus();Picture(win,"restore");
+            data.Need=Requirement.Ready;data.MissingManager=false;data.Installed=true;win.RefreshStatus();Picture(win,"restore");
             win.SetPage(ScreenMode.Progress);win.percent=63;win.stage="正在安装主题和窗口助手";Picture(win,"progress");
             win.SetPage(ScreenMode.Done);Picture(win,"done");
         }
         data.Installed=false;
-        using(var win=new Setup(data,1.5f))Picture(win,"large");
+        data.Need=Requirement.Editor;data.MissingManager=true;data.Root=Path.Combine(data.PortableDir,"Data");
+        using(var win=new Setup(data,1.5f)){
+            Check(win.primary.Text=="下载并安装" && win.launch.Selected,"one-click UI");
+            Picture(win,"large");
+            win.SetPage(ScreenMode.Help);Picture(win,"details");
+        }
         data.Scan();Console.WriteLine("Local check only: "+data.Need);
         if(args.Length<2)return;
+        if(args[1]=="network"){BootstrapChecks.Run(Out);return;}
         var folder=Directory.CreateDirectory(Path.Combine(Out,"测试 "+Guid.NewGuid().ToString("N"))).FullName;
-        data.Root=folder;data.Evaluate(22621,false,false);Check(data.Need==Requirement.Editor,"no editor");
+        data.PortableDir=Path.Combine(folder,"Empty");data.Root=folder;data.Evaluate(22621,false,false);Check(data.Need==Requirement.Editor,"no editor");
         Directory.CreateDirectory(Path.Combine(folder,"Packages","User"));
         data.Evaluate(22621,false,true);Check(data.Need==Requirement.Packages,"need PC");
         Directory.CreateDirectory(Path.Combine(folder,"Packages","Package Control"));

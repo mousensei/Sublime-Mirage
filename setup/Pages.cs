@@ -21,14 +21,16 @@ namespace MirageSetup
             Art.Landscape(g);
             if(page==ScreenMode.Select || page==ScreenMode.Restore){
                 if(page==ScreenMode.Select){
-                    Title(g,"选择安装方式","安装前自动备份配置，以后可用本程序还原。");
+                    Title(g,"选择安装方式",profile.Need==Requirement.Editor?
+                        "将从官网下载评估版。持续使用 Sublime Text 需购买许可。":
+                        "安装前自动备份配置，以后可用本程序还原。");
                     Art.Label(g,appearance?"仅调整外观，不更改自动换行、编码和语言服务。":"完整模式只保留 LSP 补全，关闭诊断提示、自动格式化和定义跳转。",
                         322,286,510,28,13,appearance?Art.Dim:Art.Gold);
                 }else{
                     Title(g,"卸载并还原","此目录已经安装过 Sublime Mirage。");
                     Art.Box(g,322,110,500,184,10,Art.Panel,Art.Stroke);
                     Art.Label(g,"将恢复安装前的配置",342,125,450,32,17,Art.Text,true);
-                    Art.Label(g,"移除本工具写入的文件，保留第三方插件和字体。\n安装后手动修改的设置会尽量保留。\n还原后，原备份仍保存在数据目录中。",
+                    Art.Label(g,"保留 Sublime Text、Package Control 和字体。\n安装后手动修改的设置会尽量保留。\n还原后，原备份仍保存在数据目录中。",
                         342,161,455,83,14,Art.Dim,false,false,true);
                     Art.Label(g,"如需更换安装方式，请先还原，再重新运行安装程序。",342,246,459,32,13,Art.Gold);
                 }
@@ -40,13 +42,17 @@ namespace MirageSetup
                 else {Art.Line(g,Art.Panel,2,332,344,332,349);Art.Disc(g,Art.Panel,332,352,1);}
                 Art.Label(g,status,347,332,action!=""?355:468,32,13.5f,tint);
                 Art.Label(g,"配置目录",321,375,75,32,13,Art.Dim);
-                string folder=profile.Root==Profile.DefaultRoot?@"%APPDATA%\Sublime Text":profile.Root;
-                Art.Label(g,folder,397,375,323,32,13,Art.Dim,false,false,false,"Segoe UI");
+                string folder=profile.IsPortable?@"%LOCALAPPDATA%\Programs\Sublime Text (Mirage)\Data":
+                    profile.Root==Profile.DefaultRoot?@"%APPDATA%\Sublime Text":profile.Root;
+                Art.Label(g,folder,397,371,323,41,13,Art.Dim,false,false,true,"Segoe UI");
             }else if(page==ScreenMode.Help){
-                Title(g,"准备安装环境","完成以下操作后，返回这里重新检测。");
-                var steps=profile.Need==Requirement.Packages?
-                    new[]{"打开 Sublime Text，按 Ctrl + Shift + P。","输入 Install Package Control，选中并按回车。","等待安装完成，保存文件并退出所有编辑器窗口。"}:
-                    new[]{"启动一次 Sublime Text 4，等待编辑器完成初始化。","保存工作并退出所有 Sublime Text 窗口。","便携版用户可在上一页选择包含 Packages 的 Data 目录。"};
+                Title(g,"自动安装详情","仅下载缺少的组件，写入前校验文件。");
+                var steps=new[]{
+                    profile.Need==Requirement.Editor?
+                        "从 Sublime Text 官网下载 Build 4215 便携版，安装到当前用户目录，并创建开始菜单快捷方式。":
+                        "使用已有的 Sublime Text，保留现有程序文件。",
+                    "从 Sublime HQ 官方 GitHub 下载 Package Control 4.2.8。首次启动时联网安装主题和插件。",
+                    "还原时保留编辑器和 Package Control。不会更改默认应用或系统环境变量。"};
                 for(int i=0;i<3;i++){
                     Art.Disc(g,Art.C(0x473e34),342,150+76*i,17);
                     Art.Label(g,(i+1).ToString(),325,133+76*i,34,34,15,Art.Gold,true,true);
@@ -66,7 +72,8 @@ namespace MirageSetup
                 else Art.Label(g,"!",323,40,60,62,32,ink,true,true);
                 Art.Label(g,ok?(restoring?"已还原原有配置":"配置安装完成"):"操作未完成",319,122,501,50,25,Art.Text,true);
                 string desc=ok?(restoring?"现在可以重新打开 Sublime Text。备份已在数据目录中归档。":
-                    "请打开 Sublime Text 并保持联网。等待 Package Control 下载插件，完成后重启一次编辑器。"):message;
+                    started?"已启动 Sublime Text。请保持联网，主题和插件会自动下载。若下载完成后外观未切换，请重启一次编辑器。":
+                    "请打开 Sublime Text 并保持联网，主题和插件会自动下载。若下载完成后外观未切换，请重启一次编辑器。"):message;
                 Art.Label(g,desc,321,178,500,ok?86:203,15,Art.Dim,false,false,true);
                 if(ok){
                     Art.Label(g,message,321,270,500,85,13,Art.Gold,false,false,true);

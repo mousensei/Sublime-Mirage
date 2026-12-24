@@ -50,7 +50,7 @@ def compile_setup(out, archive, check=False):
     options = ["/target:winexe"]
     if check:
         options = ["/target:exe", "/main:GuiChecks"]
-        sources.append(ROOT / "tests/GuiChecks.cs")
+        sources.extend(sorted((ROOT / "tests").glob("*.cs")))
     subprocess.run(
         [
             str(csc),

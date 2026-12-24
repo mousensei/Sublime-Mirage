@@ -1,6 +1,6 @@
 # Sublime Mirage
 
-**[⬇ Download the Windows installer (Chinese UI)](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** · [Release notes and checksums](https://github.com/mousensei/Sublime-Mirage/releases/latest)
+**[⬇ Download the Windows one-click installer (Chinese UI)](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** · [Release notes and checksums](https://github.com/mousensei/Sublime-Mirage/releases/latest)
 
 Windows 11 x64 · Sublime Text 4 · Automatic backup · One-click restore
 
@@ -14,11 +14,20 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 
 ## Installation
 
-1. Download and run **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**. The Chinese-language setup runs as a regular user without manual extraction and configures an existing editor.
-2. Start [Sublime Text 4](https://www.sublimetext.com/download) at least once. For [Package Control](https://packagecontrol.io/installation), press **Ctrl + Shift + P** and run **Install Package Control** if needed.
-3. Optionally install [Maple Mono NF CN](https://github.com/subframe7536/maple-font/releases). Setup keeps the current font family if missing. Both profiles use size 16.
-4. Save your work and exit all Sublime Text windows. Click **重新检测** to check again. Portable users can select the Data folder containing Packages via **更改目录**.
-5. Select **完整同款** (Full) or **仅外观** (Appearance) and click **开始安装** (Install). Reopen Sublime and stay online while [Package Control](https://packagecontrol.io/docs/syncing) installs packages. Restart once when complete.
+1. Download and run **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**. No editor, package manager or Python installation is required beforehand. If Sublime is running, save your files and exit it first.
+2. Choose **完整同款** (Full) or **仅外观** (Appearance). Click **下载并安装** (Download and install), or **开始安装** (Install) when both components are already present.
+3. Stay online. By default the verified editor starts and Package Control downloads the theme and plugins. Restart if the theme has not switched after downloads finish.
+
+| Environment | Installer action |
+| --- | --- |
+| No Sublime Text 4 detected | Download [official portable Build 4215](https://www.sublimetext.com/download) for Windows x64, install it per user, create a Start menu shortcut and add Package Control |
+| Existing editor, missing Package Control | Install [Package Control 4.2.8](https://github.com/sublimehq/package_control/releases/tag/4.2.8) without replacing the editor |
+| Both present | Skip component downloads and apply the preset with a backup |
+
+- New installs use `%LOCALAPPDATA%\Programs\Sublime Text (Mirage)`. Sublime Text is free to evaluate and [requires a license for continued use](https://www.sublimetext.com/download). Setup makes no purchases or default app changes.
+- For an existing portable copy elsewhere, choose its `Data` directory via **更改目录** before installing. Auto-launch is limited to verified Build 4215 binaries. Open other versions manually.
+- Setup checks SHA-256 before using downloads. Allow access to Sublime Text, GitHub and Package Control. Some optional language tools may require additional setup.
+- [Maple Mono NF CN](https://github.com/subframe7536/maple-font/releases) is optional. Setup keeps the current family if missing and uses size 16.
 
 ![Chinese setup in Ayu Mirage colors](docs/installer.png)
 
@@ -44,9 +53,9 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 
 Exit Sublime, run **Sublime-Mirage-Setup.exe** again, select the same data directory and click **卸载并还原** (Uninstall and restore). This also works with v1.0.0 backups. Restore before switching profiles, then run setup again.
 
-Existing v1.0.0 users can keep their setup. This update focuses on the installer. The release also includes the script ZIP with `install.cmd` and `uninstall.cmd`.
+Restoring the preset keeps the editor, shortcut and Package Control. Existing users can keep their setup. Automatic component installation is exclusive to the EXE. The alternate script ZIP requires an existing editor and Package Control.
 
-- The default data root is `%APPDATA%\Sublime Text`. The installer saves originals under `Sublime-Mirage-Backup` inside that directory. After rollback the backup is retained with a timestamp. Keep these local.
+- Standard installs use `%APPDATA%\Sublime Text` and portable copies use their adjacent `Data` directory. The installer saves originals under `Sublime-Mirage-Backup` inside that directory. After rollback the backup is retained with a timestamp. Keep these local.
 - Setup merges settings, package lists, shortcuts and tab context entries. Rewritten settings use normalized JSON. Original comments are in the backup. Conflicting custom code or theme files stop installation for manual review.
 - Unmodified files are restored byte for byte. The installer tries to preserve later edits to settings and keeps modified plugin files with a warning. It does not directly delete third-party packages, fonts or developer tools. Package-generated files may remain.
 - The bundle is unsigned. Use a trusted source and verify the release SHA-256. You can also review the source and build locally.

@@ -1,6 +1,6 @@
 # Sublime Mirage
 
-**[⬇ 下载 Windows 中文图形安装程序（推荐）](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** · [发布说明与校验值](https://github.com/mousensei/Sublime-Mirage/releases/latest)
+**[⬇ 下载 Windows 一键安装程序（推荐）](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** · [发布说明与校验值](https://github.com/mousensei/Sublime-Mirage/releases/latest)
 
 Windows 11 x64 · Sublime Text 4 · 自动备份原配置 · 支持一键还原
 
@@ -14,11 +14,20 @@ Windows 11 x64 · Sublime Text 4 · 自动备份原配置 · 支持一键还原
 
 ## 第一次安装
 
-1. 下载并双击 **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**，无需解压，无需管理员权限。安装程序只负责配置编辑器。
-2. 先安装并启动一次 [Sublime Text 4](https://www.sublimetext.com/download)。如果还没有 [Package Control](https://packagecontrol.io/installation)，按 **Ctrl + Shift + P**，运行 **Install Package Control**。安装器也会给出指引。
-3. 可选安装 [Maple Mono NF CN](https://github.com/subframe7536/maple-font/releases)。安装器优先使用这款字体，缺少时保留现有字体。两种模式都设为 16 号。
-4. 保存文件，退出所有 Sublime Text 窗口。如果安装器提示条件未满足，请点击 **重新检测**。便携版可点 **更改目录** 选择含 `Packages` 的 `Data` 文件夹。
-5. 选择 **完整同款** 或 **仅外观**，点击 **开始安装**。完成后打开 Sublime Text，保持联网，等待 [Package Control](https://packagecontrol.io/docs/syncing) 下载插件，再重启一次。
+1. 下载并双击 **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**。新电脑无需提前安装编辑器、Package Control 或 Python。已打开 Sublime Text 时，请保存文件并退出所有窗口。
+2. 选择 **完整同款** 或 **仅外观**，点击 **下载并安装**。组件齐全时按钮显示 **开始安装**。
+3. 保持联网。默认会启动已校验的编辑器，由 Package Control 自动下载主题和插件。若下载完仍未切换外观，请重启一次编辑器。
+
+| 当前电脑 | 安装器会做什么 |
+| --- | --- |
+| 没有检测到 Sublime Text 4 | 从[官网](https://www.sublimetext.com/download)下载 Windows x64 便携版 Build 4215，在当前用户目录安装，创建开始菜单快捷方式，并安装 Package Control |
+| 有编辑器，缺少 Package Control | 从 [Sublime HQ](https://github.com/sublimehq/package_control/releases/tag/4.2.8) 下载安装 Package Control 4.2.8，保留原编辑器 |
+| 已有两个组件 | 直接备份和应用预设，跳过组件下载 |
+
+- 新装目录为 `%LOCALAPPDATA%\Programs\Sublime Text (Mirage)`。Sublime Text 可免费评估，持续使用需[购买许可](https://www.sublimetext.com/download)。不会自动购买或更改默认应用。
+- 已有其他位置的便携版时，请先点 **更改目录** 选择其 `Data` 文件夹。自动启动仅适用于通过校验的 Build 4215，其他版本请手动打开。
+- 下载后会核对 SHA-256。请确保可以访问 Sublime Text 官网、GitHub 和 Package Control。完整模式下，部分语言工具可能另有安装提示。
+- 可选字体为 [Maple Mono NF CN](https://github.com/subframe7536/maple-font/releases)。未检测到时保留原字体，两种模式都使用 16 号字号。
 
 ![Ayu Mirage 中文安装界面](docs/installer.png)
 
@@ -44,9 +53,9 @@ Windows 11 x64 · Sublime Text 4 · 自动备份原配置 · 支持一键还原
 
 退出 Sublime Text，再次运行 **Sublime-Mirage-Setup.exe**。选中原数据目录，点击 **卸载并还原**。同样支持 v1.0.0 脚本创建的备份。切换模式前先还原，再重新打开安装程序。
 
-已安装 v1.0.0 的用户可继续使用现有配置。新版主要更新安装界面。发布页仍提供脚本 ZIP，解压后运行 `install.cmd` 或 `uninstall.cmd`。
+还原保留编辑器、开始菜单快捷方式和 Package Control。已装好旧版的用户可以继续使用现有配置。仅 EXE 支持自动补齐组件，脚本 ZIP 仍需提前安装编辑器和 Package Control。
 
-- 默认数据路径为 `%APPDATA%\Sublime Text`。安装前的配置和撤销记录存放在该目录的 `Sublime-Mirage-Backup`，撤销后添加时间戳保留。备份仅供本机使用。
+- 常规安装的数据目录是 `%APPDATA%\Sublime Text`，便携版使用程序旁的 `Data`。安装前的配置和撤销记录存放在该目录的 `Sublime-Mirage-Backup`，撤销后添加时间戳保留。备份仅供本机使用。
 - 脚本合并设置、Package Control 插件清单、快捷键和标签右键菜单。修改的设置文件会重新排版，原注释留在备份里。若检测到不同内容的同名自定义主题或代码，安装将停止，先自行备份并处理冲突。
 - 未改动的文件按原始字节还原。安装后另行调整的设置尽量保留，手改过的插件文件会提示并保留。脚本不会直接删除第三方插件、字体或开发环境。插件自身生成的数据可能保留。
 - 发行包未签名。请从可信仓库获取，按发布页提供的 SHA-256 校验。也可检查源码后按下方步骤自行构建。

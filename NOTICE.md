@@ -2,7 +2,7 @@
 
 The MIT license applies to this project's own code, configuration templates, documentation and custom control artwork. Sublime Mirage is an independent preset. Sublime Text, Ayu and the other add-ons retain their respective names and licenses.
 
-- Sublime Text and Package Control are prerequisites. The editor, user licenses, session files and project data are excluded.
+- The Windows setup obtains missing components directly from their publishers. [Sublime Text portable Build 4215](https://www.sublimetext.com/download) and [Package Control 4.2.8](https://github.com/sublimehq/package_control/releases/tag/4.2.8) are downloaded separately and are excluded from release archives, along with license keys, session files and project data. Continued use of Sublime Text requires a license.
 - Package Control resolves [ayu](https://packagecontrol.io/packages/ayu), [A File Icon](https://packagecontrol.io/packages/A%20File%20Icon), [LocalizedMenu](https://packagecontrol.io/packages/LocalizedMenu), [ConvertToUTF8](https://packagecontrol.io/packages/ConvertToUTF8), [LSP](https://packagecontrol.io/packages/LSP) and language adapters. The theme override references Ayu's installed separator texture.
 - [Maple Mono NF CN](https://github.com/subframe7536/maple-font) is optional and installed separately.
 
