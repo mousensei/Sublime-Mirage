@@ -36,6 +36,7 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 | Ayu Mirage, A File Icon and Simplified Chinese menus | ✓ | ✓ |
 | Compact controls, dark menus and colored brackets | ✓ | ✓ |
 | Rounded carets, multiple selections and dark save prompt | ✓ | ✓ |
+| Close the window with its last tab and start without previous tabs | ✓ | ✓ |
 | Wrap at window width and ConvertToUTF8 | ✓ | Unchanged |
 | Java, Python, JS/TS, HTML, CSS and JSON completion | ✓ | Unchanged |
 | **Ctrl + Alt + L** to format the current file, with Ruff for Python | ✓ | Unchanged |
@@ -45,6 +46,8 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 
 ## Controls and limits
 
+- Closing the last tab closes its window even with a folder open. The top-right **×** closes all tabs in that window and leaves other windows open.
+- Sublime prompts you to save, discard or cancel when there are unsaved changes. Both modes disable hot exit, so a normal restart opens without the previous tabs. Save work before upgrading.
 - Full mode turns off automatic completion popups. Press **Alt + /** to request suggestions and **Esc** to dismiss them. Existing shortcuts take priority. Appearance leaves completion alone.
 - Rounded carets fade in and out at line ends and inside text, including multiple and reversed selections. Read-only views, overwrite mode and drawing failures use native carets. Set `mirage_round_end` or `mirage_save_prompt` to `false` in Preferences to disable either feature.
 

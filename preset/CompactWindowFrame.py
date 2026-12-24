@@ -857,6 +857,18 @@ class ToggleCompactWindowFrameCommand(sublime_plugin.ApplicationCommand):
         sync()
 
 
+def close_empty_folder_window(window):
+    # Sublime's close_windows_when_empty excludes windows with folders.
+    if (
+        window.is_valid()
+        and window.hwnd()
+        and window.folders()
+        and not window.sheets()
+        and sublime.load_settings(PREFS).get("close_windows_when_empty", False)
+    ):
+        window.run_command("close_window")
+
+
 class CompactWindowFrameEvents(sublime_plugin.EventListener):
     def on_text_command(self, view, command_name, args):
         if command_name != "context_menu" or not args or not enabled():
@@ -876,6 +888,12 @@ class CompactWindowFrameEvents(sublime_plugin.EventListener):
     def on_new_window(self, window):
         sublime.set_timeout(sync)
 
+    def on_pre_close(self, view):
+        # A tab button can close a view without a window command. Ignore panels.
+        window = view.window()
+        if window and window.get_view_index(view)[1] >= 0 and len(window.sheets()) == 1:
+            sublime.set_timeout(lambda: close_empty_folder_window(window))
+
     def on_pre_close_window(self, window):
         stop(window.id())
         previous.pop(window.id(), None)
@@ -884,6 +902,9 @@ class CompactWindowFrameEvents(sublime_plugin.EventListener):
         sublime.set_timeout(sync, 250)
 
     def on_post_window_command(self, window, command_name, args):
+        # Image and HTML sheets have no View and don't fire on_pre_close.
+        if command_name in ("close", "close_by_index", "close_all", "close_selected", "close_unmodified"):
+            close_empty_folder_window(window)
         if command_name in (
             "toggle_full_screen",
             "toggle_distraction_free",

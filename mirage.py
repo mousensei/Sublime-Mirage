@@ -267,6 +267,9 @@ def prepare(root, mode):
         "caret_extra_top": 2,
         "caret_extra_bottom": 2,
         "compact_window_frame": True,
+        "close_windows_when_empty": True,
+        "hot_exit": "disabled",
+        "hot_exit_projects": False,
         "themed_title_bar": False,
         "ui_native_titlebar": True,
     }

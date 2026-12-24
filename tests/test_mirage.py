@@ -77,6 +77,20 @@ class Install(unittest.TestCase):
         m.uninstall(self.root)
         self.assertEqual(original, {p.name: p.read_bytes() for p in self.user.iterdir()})
 
+    def test_close_preferences_and_restore(self):
+        original = m.dump({"hot_exit": "always", "hot_exit_projects": True,
+                           "close_windows_when_empty": False})
+        self.prefs.write_bytes(original)
+        for mode in ("full", "appearance"):
+            with self.subTest(mode=mode):
+                m.install(self.root, mode)
+                prefs = m.decode(self.prefs.read_bytes())
+                self.assertEqual(prefs["hot_exit"], "disabled")
+                self.assertIs(prefs["hot_exit_projects"], False)
+                self.assertIs(prefs["close_windows_when_empty"], True)
+                m.uninstall(self.root)
+                self.assertEqual(self.prefs.read_bytes(), original)
+
     def test_manual_formatting(self):
         ruff = self.user / "LSP-ruff.sublime-settings"
         original = m.dump({"initialization_options": {"settings.lineLength": 100, "settings.lint.enable": True}})
@@ -201,6 +215,50 @@ class Install(unittest.TestCase):
 
 
 class Frame(unittest.TestCase):
+    def test_last_tab_in_folder_window(self):
+        listener = frame.CompactWindowFrameEvents()
+        view = MagicMock()
+        window = view.window.return_value
+        window.folders.return_value = ["project"]
+        window.get_view_index.return_value = (0, 0)
+        window.sheets.return_value = [view.sheet()]
+        with patch.object(st, "set_timeout") as timer, patch.object(st, "load_settings") as prefs:
+            prefs.return_value.get.return_value = True
+            listener.on_pre_close(view)
+            window.run_command.assert_not_called()
+            check = timer.call_args.args[0]
+            check()  # A tab still exists, possibly in another group.
+            window.run_command.assert_not_called()
+            window.sheets.return_value = []
+            prefs.return_value.get.return_value = False
+            check()
+            window.run_command.assert_not_called()
+            prefs.return_value.get.return_value = True
+            check()
+            window.run_command.assert_called_once_with("close_window")
+
+    def test_panel_close_does_not_close_window(self):
+        view = MagicMock()
+        view.window.return_value.get_view_index.return_value = (-1, -1)
+        view.window.return_value.sheets.return_value = [view.sheet()]
+        with patch.object(st, "set_timeout") as timer:
+            frame.CompactWindowFrameEvents().on_pre_close(view)
+            timer.assert_not_called()
+
+    def test_image_tab_and_close_all(self):
+        listener = frame.CompactWindowFrameEvents()
+        window = MagicMock()
+        window.folders.return_value = ["project"]
+        with patch.object(st, "load_settings") as prefs:
+            prefs.return_value.get.return_value = True
+            window.sheets.return_value = [MagicMock()]
+            listener.on_post_window_command(window, "close_all", {})
+            window.sheets.return_value = []
+            listener.on_post_window_command(window, "close_panel", {})
+            window.run_command.assert_not_called()
+            listener.on_post_window_command(window, "close_by_index", {"group": 0, "index": 0})
+            window.run_command.assert_called_once_with("close_window")
+
     @unittest.skipUnless(sys.platform == "win32", "Windows only")
     def test_dark_frame_write_only_colors(self):
         writes = {}

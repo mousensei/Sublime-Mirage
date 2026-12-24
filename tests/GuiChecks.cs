@@ -115,6 +115,12 @@ class GuiChecks
             Engine.Run(folder,mode,(n,t)=>{Check(n>=step,"regression "+n);step=n;events++;});
             data.Evaluate(22621,false,true);
             Check(data.Installed==(mode!="uninstall"),"backup");
+            if(data.Installed){
+                string settings=File.ReadAllText(prefs);
+                Check(settings.Contains("\"close_windows_when_empty\": true"),"last tab closes window");
+                Check(settings.Contains("\"hot_exit\": \"disabled\""),"no session restore");
+                Check(settings.Contains("\"hot_exit_projects\": false"),"prompt for project changes");
+            }
             Check(step==100 && events>30,"progress");
             Check(File.Exists(Path.Combine(folder,"Packages","User","LSP.sublime-settings"))==(mode=="full"),"preset");
             string userDir=Path.GetDirectoryName(prefs);
