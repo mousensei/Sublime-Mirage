@@ -124,7 +124,7 @@
 - **撤销与升级流程**：退出 Sublime Text 后重新运行 **Sublime-Mirage-Setup.exe**，选中原数据目录并点击 **卸载并还原**（兼容 v1.0.0 脚本备份）。切换模式或从旧版升级时，请先还原再重新运行安装程序选择目标模式。还原会按原始字节恢复未改动文件、尽量保留安装后的新设置、提示并保留手改过的插件文件，且保留编辑器、开始菜单快捷方式、Package Control 与第三方插件（不删除字体或开发环境）。
 - **包体与安全校验**：仅 EXE 支持自动补齐组件，脚本 ZIP 需提前安装编辑器与 Package Control。发行包未做代码签名，请从本仓库获取并对照发布页 `SHA256SUMS.txt` 核对，或审计源码后自行构建。
 
-## 源码运行、测试与鸣谢
+## 源码运行与测试
 
 Windows 一键安装版已内置窗口助手所需的私有 Python 运行环境；直接运行源码需准备 Windows x64 Python 3.10+ 与 Tk。已在 **Windows 11 · Sublime Text Build 4215 · Ayu 6.2.1 · Python 3.12** 上验证。便携版请附加 `--data "D:\Sublime Text\Data"`（指向包含 `Packages` 的目录），运行前请关闭对应实例。
 
@@ -137,6 +137,16 @@ py -3 -I -B -m unittest discover -s tests -v
 ```
 
 - [构建 Windows 发行包指南](docs/RELEASE.md)
-- [第三方组件与开源声明](NOTICE.md)
-- 许可证：[MIT License](LICENSE)（仅适用于本项目自研代码、配置模板、文档与自定义控件图标；Sublime Text、Ayu 及各插件保留各自版权与许可）
+
+## 致谢与版权声明
+
+Sublime Mirage 是一个独立的第三方配置预设与安装辅助工具，与 Sublime HQ 及各上游项目无任何官方隶属或背书关系。衷心感谢以下优秀开源与软件项目的原作者与维护者：
+
+- **[Sublime Text](https://www.sublimetext.com/) & [Package Control](https://github.com/sublimehq/package_control)**（Sublime HQ）：提供核心编辑器与包管理生态。Sublime Text 为商业软件（可免费评估，持续使用请从官网购买正版许可）；本项目发行包不包含编辑器本体，安装时直接从官方渠道下载。
+- **[Ayu Theme](https://github.com/dempfi/ayu)**（[@dempfi](https://github.com/dempfi)，MIT License）：提供出色的 Ayu Mirage 主题与配色基础。Windows 安装包内置 `ayu` v6.2.1 并完整保留其原始 MIT 版权与 `LICENSE` 文件。
+- **社区插件生态**：感谢 [A File Icon](https://packagecontrol.io/packages/A%20File%20Icon)、[LocalizedMenu](https://packagecontrol.io/packages/LocalizedMenu)、[ConvertToUTF8](https://packagecontrol.io/packages/ConvertToUTF8)、[Sublime LSP](https://packagecontrol.io/packages/LSP)、[LSP-ruff](https://github.com/sublimelsp/LSP-ruff)、[LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls) 及 [Ruff](https://github.com/astral-sh/ruff) 等各语言插件原作者的贡献。
+- **[Maple Mono NF CN](https://github.com/subframe7536/maple-font)**（[@subframe7536](https://github.com/subframe7536)）：可选推荐编程字体，由用户按需自行安装。
+
+- 完整第三方组件与运行时许可声明请见：[NOTICE.md](NOTICE.md) 及 [notices/](notices/)
+- 本项目自研代码、配置模板、文档与自定义控件图标采用 [MIT License](LICENSE)；所有上游软件、主题、图标、字体及插件均保留其各自原作者的商标、版权与开源许可。
 - 语言：[English](README.en.md)

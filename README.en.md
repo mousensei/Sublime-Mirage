@@ -124,7 +124,7 @@ When setup detects a standard open command for your editor, you can opt in on th
 - **Restore & Upgrade**: Exit Sublime Text, run **Sublime-Mirage-Setup.exe**, select the original data directory, and click **卸载并还原** (Uninstall and restore; also supports v1.0.0 script backups). Always restore before switching profiles or upgrading with a new installer. Unmodified files are restored byte-for-byte, later setting edits are preserved where possible, modified plugin files are kept with a warning, and the editor, Start menu shortcut, Package Control, third-party packages, fonts, and dev tools remain intact.
 - **Signing & Checksums**: Automatic component setup is exclusive to the EXE; the script ZIP requires an existing editor and Package Control. Release binaries are unsigned — download only from this repository and verify against `SHA256SUMS.txt`, or inspect the source and build locally.
 
-## Source, Tests & Credits
+## Source & Tests
 
 The Windows installer bundles a private Python runtime for the window helper. Running from source requires Windows x64 Python 3.10+ with Tk. Tested on **Windows 11 · Sublime Text Build 4215 · Ayu 6.2.1 · Python 3.12**. For portable copies, pass `--data "D:\Sublime Text\Data"` pointing to the directory containing `Packages` after closing that instance.
 
@@ -137,6 +137,16 @@ py -3 -I -B -m unittest discover -s tests -v
 ```
 
 - [Building Windows Releases](docs/RELEASE.md)
-- [Third-Party Notices](NOTICE.md)
-- License: [MIT License](LICENSE) (applies to this project's own code, templates, docs, and custom artwork; Sublime Text, Ayu, and third-party packages retain their respective licenses)
+
+## Acknowledgements & Copyright Notice
+
+Sublime Mirage is an independent third-party preset and setup utility, not affiliated with or endorsed by Sublime HQ or any upstream project. Sincere thanks to the original authors and maintainers of the projects that make this setup possible:
+
+- **[Sublime Text](https://www.sublimetext.com/) & [Package Control](https://github.com/sublimehq/package_control)** (Sublime HQ): Core editor and package manager. Sublime Text is proprietary software (free to evaluate; continued use requires a license from Sublime HQ). Release archives do not redistribute the editor — setup downloads it directly from the official publisher.
+- **[Ayu Theme](https://github.com/dempfi/ayu)** ([@dempfi](https://github.com/dempfi), MIT License): Foundation for the Ayu Mirage theme and color scheme. The Windows bundle includes `ayu` v6.2.1 with its original MIT copyright and `LICENSE` file intact.
+- **Community Packages**: Thanks to the authors of [A File Icon](https://packagecontrol.io/packages/A%20File%20Icon), [LocalizedMenu](https://packagecontrol.io/packages/LocalizedMenu), [ConvertToUTF8](https://packagecontrol.io/packages/ConvertToUTF8), [Sublime LSP](https://packagecontrol.io/packages/LSP), [LSP-ruff](https://github.com/sublimelsp/LSP-ruff), [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls), and [Ruff](https://github.com/astral-sh/ruff).
+- **[Maple Mono NF CN](https://github.com/subframe7536/maple-font)** ([@subframe7536](https://github.com/subframe7536)): Optional recommended font, installed separately by the user.
+
+- Full third-party and runtime notices: [NOTICE.md](NOTICE.md) and [notices/](notices/)
+- License: [MIT License](LICENSE) applies solely to this project's own code, configuration templates, documentation, and custom control artwork. All upstream software, themes, icons, fonts, and packages retain their respective trademarks, copyrights, and licenses.
 - Language: [简体中文](README.md)
