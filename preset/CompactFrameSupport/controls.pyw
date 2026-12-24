@@ -1,6 +1,7 @@
 """A small owned accessory for the editor's tab row. No global input handling."""
 
 import ctypes as c
+from functools import lru_cache
 import os
 import re
 import sys
@@ -146,20 +147,26 @@ def valid_frame():
     return rc.right == width and last[0] == p.x + rc.right and last[1] == p.y
 
 
+def hide_highlight():
+    global highlight_state
+    # Windows can re-show owned popups on restore even if our cache is empty.
+    if highlight_state or u.IsWindowVisible(hover_hw):
+        u.ShowWindow(hover_hw, 0)
+    highlight_state = None
+
+
 def show_highlight(frame_checked=False):
     global highlight_state
     idx = hot if hot in (1, 2, 3, 4) else (3 if zoom else 0)
     if not idx or not shown or sizing or moving or (not frame_checked and not valid_frame()):
-        if highlight_state:
-            u.ShowWindow(hover_hw, 0)
-        highlight_state = None
+        hide_highlight()
         return
     a, b = units[idx]
     side = px(32)
     x = last[0] - width + (a + b - side) // 2
     y = last[1] + px(19) - side // 2
     key = (x, y, side, idx, zoom, hot)
-    if highlight_state == key:
+    if highlight_state == key and u.IsWindowVisible(hover_hw):
         return
     hover_canvas.delete("all")
     hover_canvas.configure(bg=bg)
@@ -295,9 +302,13 @@ def receive():
     if sys.stdin:
         for line in sys.stdin:
             answers.put(json.loads(line))
+            # Wake Tk immediately, independent of the foreground/geometry timer.
+            try:
+                root.event_generate("<<MirageMenu>>", when="tail")
+            except (tk.TclError, RuntimeError):
+                return  # The helper window has closed.
 
 
-threading.Thread(target=receive, daemon=True).start()
 pending = 0
 stack = []
 hover_timer = None
@@ -343,7 +354,7 @@ def workarea():
 
 
 def rounded(cv, x, y, r, b, k, fill):
-    cv.create_polygon(
+    return cv.create_polygon(
         x + k,
         y,
         r - k,
@@ -394,6 +405,12 @@ def fit_label(text, measure, limit):
     return prefix + text[lo:]
 
 
+@lru_cache(maxsize=4)
+def menu_font(size):
+    font = tkfont.Font(family="Microsoft YaHei UI", size=-size)
+    return font, lru_cache(maxsize=512)(font.measure)
+
+
 class Menu:
     def __init__(self, items, x, y):
         self.depth = len(stack)
@@ -401,7 +418,7 @@ class Menu:
         self.idx = None
         self.offset = 0
         self.base = px(6)
-        self.font = tkfont.Font(family="Microsoft YaHei UI", size=-px(14))
+        self.font, self.measure = menu_font(px(14))
         l, t0, r, b = workarea() or (0, 0, root.winfo_screenwidth(), root.winfo_screenheight())
         self.labels = {}
         self.positions = []
@@ -410,10 +427,10 @@ class Menu:
         for item in items:
             dy = px(30 if item else 9)
             self.positions.append((used, used + dy))
-            if item:
+            if item and widest < px(416):
                 parts = label(item[0]).split("\t")
                 widest = max(
-                    widest, sum(self.font.measure(part) for part in parts) + px(40) * (len(parts) - 1)
+                    widest, sum(self.measure(part) for part in parts) + px(40) * (len(parts) - 1)
                 )
             used += dy
         self.w = min(widest + px(64), px(480), r - l - px(10))
@@ -440,16 +457,17 @@ class Menu:
         cv.bind("<ButtonRelease-1>", self.click)
         cv.bind("<MouseWheel>", self.wheel)
         top.bind("<KeyPress>", key_event)
-        top.deiconify()
-        top.update_idletasks()
-        u.SetWindowPos(h, 0, self.x, self.y, self.w, self.h, 0x0050)
-        # Prefer OS anti-aliased small corners for the floating menu.
+        # Suppress the native top-level window transition before the first frame.
         try:
             dwm = c.WinDLL("dwmapi")
+            dwm.DwmSetWindowAttribute(h, 3, c.byref(t.DWORD(1)), 4)
             dwm.DwmSetWindowAttribute(h, 33, c.byref(t.DWORD(3)), 4)
             dwm.DwmSetWindowAttribute(h, 34, c.byref(t.DWORD(0x504037)), 4)
         except OSError:
             pass
+        top.deiconify()
+        top.update_idletasks()
+        u.SetWindowPos(h, 0, self.x, self.y, self.w, self.h, 0x0050)
         if self.depth == 0:
             u.SetForegroundWindow(h)
             cv.focus_set()
@@ -468,18 +486,15 @@ class Menu:
                 cv.create_line(px(12), mid, self.w - px(12), mid, fill=rule)
                 continue
             text, value, checked = row
-            if self.idx == i:
-                rounded(cv, px(5), a + px(1), self.w - px(5), b - px(1), px(5), "#313a4c")
-            col = accent if self.idx == i else "#cccac2"
             if i not in self.labels:
                 text, _, hint = label(text).partition("\t")
-                self.labels[i] = (fit_label(text, self.font.measure, self.w - px(60)), hint)
+                self.labels[i] = (fit_label(text, self.measure, self.w - px(60)), hint)
             text, hint = self.labels[i]
             if hint:
                 cv.create_text(
                     self.w - px(17), mid, text=hint, font=self.font, fill="#98a6bd", anchor="e"
                 )
-            cv.create_text(px(25), mid, text=text, font=self.font, fill=col, anchor="w")
+            cv.create_text(px(25), mid, text=text, font=self.font, fill="#cccac2", anchor="w", tags="text%d" % i)
             if checked:
                 cv.create_line(
                     px(9), mid, px(12), mid + px(3), px(18), mid - px(4), width=px(1), fill=accent
@@ -494,13 +509,31 @@ class Menu:
                     x - px(2),
                     mid + px(4),
                     width=px(1),
-                    fill=accent if self.idx == i else "#8995ac",
+                    fill="#8995ac",
+                    tags="arrow%d" % i,
                 )
         if self.limit:
             height = self.h * self.h // (self.h + self.limit)
             y = self.offset * (self.h - height) // self.limit
             cv.create_rectangle(self.w - px(4), y, self.w - px(2), y + height, fill="#65738b", outline="")
         cv.create_rectangle(0, 0, self.w - 1, self.h - 1, outline=rule)
+        self.highlight(None)
+
+    def highlight(self, previous):
+        cv = self.cv
+        cv.delete("selection")
+        if previous is not None:
+            cv.itemconfigure("text%d" % previous, fill="#cccac2")
+            cv.itemconfigure("arrow%d" % previous, fill="#8995ac")
+        if self.idx is None:
+            return
+        a, b = self.positions[self.idx]
+        y = self.base - self.offset
+        bg_id = rounded(cv, px(5), a + y + px(1), self.w - px(5), b + y - px(1), px(5), "#313a4c")
+        cv.addtag_withtag("selection", bg_id)
+        cv.tag_lower(bg_id)
+        cv.itemconfigure("text%d" % self.idx, fill=accent)
+        cv.itemconfigure("arrow%d" % self.idx, fill=accent)
 
     def at(self, ev):
         y = ev.y + self.offset - self.base
@@ -508,11 +541,15 @@ class Menu:
 
     def select(self, i):
         cancel_hover()
+        previous, offset = self.idx, self.offset
         self.idx = i
         if i is not None:
             a, b = self.positions[i]
             self.offset = max(0, min(self.limit, min(a, max(self.offset, b + 2 * self.base - self.h))))
-        self.draw()
+        if offset != self.offset:
+            self.draw()
+        elif previous != i:
+            self.highlight(previous)
 
     def hover(self, ev):
         global hover_timer
@@ -524,7 +561,8 @@ class Menu:
                 cancel_hover()
             return
         self.select(i)
-        hover_timer = root.after(170, lambda: self.enter(False))
+        if isinstance(self.items[i][1], list) or len(stack) > self.depth + 1:
+            hover_timer = root.after(70, lambda: self.enter(False))
 
     def click(self, ev):
         i = self.at(ev)
@@ -552,7 +590,8 @@ class Menu:
             return
         trim(self.depth + 1)
         self.offset = max(0, min(self.limit, self.offset + px(90) * (-1 if ev.delta > 0 else 1)))
-        self.select(None)
+        self.idx = None
+        self.draw()
 
     def step(self, direction):
         i = self.idx if self.idx is not None else (-1 if direction > 0 else 0)
@@ -633,9 +672,12 @@ def watch_menu(menu):
 
 
 def action(n):
+    global hot
     if n == 1:
         request_menu()
     elif n == 2:
+        hot = -1
+        hide_highlight()
         system(0xF020)
     elif n == 3:
         system(0xF120 if u.IsZoomed(owner) else 0xF030)
@@ -908,7 +950,7 @@ def fit_tabs(rect, outer, edge, factor):
 
 
 def follow():
-    global highlight_state
+    global moving
     global last, shown, scale, zoom, pad, width, units, drag_zones, next_check, sizing, hot, start
     u.GetWindowThreadProcessId(owner, c.byref(pid))
     if not u.IsWindow(owner) or pid.value != host or (parent and k.WaitForSingleObject(parent, 0) == 0):
@@ -920,10 +962,13 @@ def follow():
     style = u.GetWindowLongW(owner, -16)
     if not u.IsWindowVisible(owner) or u.IsIconic(owner) or style & 0xC00000 or not style & 0x40000:
         if shown:
+            hot = -1
+            moving = start = None
+            if stack:
+                dismiss()
             hide_edges()
-            u.ShowWindow(hover_hw, 0)
+            hide_highlight()
             u.ShowWindow(hw, 0)
-            highlight_state = None
             shown = False
         root.after(95, follow)
         return
@@ -940,9 +985,7 @@ def follow():
     if resizing and not sizing:
         hot = -1
         start = None
-        if highlight_state:
-            u.ShowWindow(hover_hw, 0)
-        highlight_state = None
+        hide_highlight()
     sizing = resizing
     if not maximized and 0 <= edge < 100 and fit_tabs(rect, outer, edge, factor):
         root.after(1, follow)
@@ -963,6 +1006,7 @@ def follow():
     if geo != last or not shown:
         hot = -1
         start = None
+        hide_highlight()
         if stack:
             dismiss()
         scale = factor
@@ -992,8 +1036,6 @@ def follow():
     place_edges(pt.x - width, pt.y, width, rect.bottom)
     if zoom or highlight_state:
         show_highlight(frame_checked=True)
-    if not answers.empty():
-        popup()
     foreground = u.GetForegroundWindow() in (target, hw.value)
     now = time.monotonic()
     if not sizing and now >= next_check and (foreground or not next_check):
@@ -1031,6 +1073,8 @@ def callback_failed(kind, value, tb):
 
 
 root.report_callback_exception = callback_failed
+root.bind("<<MirageMenu>>", lambda event: popup())
+threading.Thread(target=receive, daemon=True).start()
 notify("ready")
 follow()
 root.mainloop()

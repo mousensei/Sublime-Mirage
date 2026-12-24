@@ -93,6 +93,32 @@ class Pairs(unittest.TestCase):
         self.assertEqual(self.colors(src), [(60000 + i, 0) for i in (0, 2, 3, 4, 5, 6)])
         self.assertEqual(self.colors("a" * 60000), [])
 
+    def test_colorize_uses_one_scope_list_and_keeps_comment_boundaries(self):
+        source = '(")")/* ( */[]' * 250
+        view = MagicMock()
+        view.id.return_value = 71
+        view.is_loading.return_value = False
+        view.element.return_value = None
+        view.size.return_value = len(source)
+        view.substr.return_value = source
+        view.settings.return_value = {"color_scheme": "ayu-mirage.sublime-color-scheme"}
+        view.match_selector.side_effect = lambda pos, _: self.fail("per-bracket scope query at %d" % pos)
+        spans = [(1, 4), (5, 12)]
+        view.find_by_selector.return_value = [
+            SimpleNamespace(a=i + a, b=i + end) for i in range(0, len(source), 14) for a, end in spans
+        ]
+        stamp = object()
+        with (
+            patch.object(b, "sublime") as api, patch.object(b, "active", True),
+            patch.object(b, "pending", {71: stamp}), patch.object(b, "rendered", {}),
+        ):
+            api.Region.side_effect = lambda a, end: (a, end)
+            api.set_timeout.side_effect = lambda callback: callback()
+            b.colorize(view, stamp)
+        expected = [(i + pos, i + pos + 1) for i in range(0, len(source), 14) for pos in (0, 4, 12, 13)]
+        self.assertEqual(view.add_regions.call_args.args[1], expected)
+        view.find_by_selector.assert_called_once_with(b.SKIP)
+
 
 class Install(unittest.TestCase):
     def setUp(self):
@@ -337,6 +363,20 @@ class Install(unittest.TestCase):
 
 
 class Frame(unittest.TestCase):
+    def test_menu_reuses_unchanged_resources_and_reloads_translations(self):
+        with patch.object(frame, "sublime") as api:
+            api.find_resources.return_value = ["Default", "Localized"]
+            sources = {"Default": "Open", "Localized": "打开"}
+            api.load_resource.side_effect = sources.__getitem__
+            api.decode_value.side_effect = lambda text: [{"id": "open", "caption": text}]
+            self.assertEqual(frame.menu_source()[0]["caption"], "打开")
+            self.assertEqual(frame.menu_source()[0]["caption"], "打开")
+            self.assertEqual(api.decode_value.call_count, 2)
+            sources["Localized"] = "開啟"
+            self.assertEqual(frame.menu_source()[0]["caption"], "開啟")
+            api.find_resources.return_value = ["Default"]
+            self.assertEqual(frame.menu_source()[0]["caption"], "Open")
+
     def test_menu_order_and_localized_children(self):
         first = {"id": "file", "children": [{"id": "a", "caption": "Open"}, {"command": "save"}]}
         second = {"id": "file", "children": [{"id": "a", "caption": "打开"}, {"command": "save"}]}

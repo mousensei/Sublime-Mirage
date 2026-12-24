@@ -300,6 +300,9 @@ def menu_label(entry):
     return entry.get("caption") or CAPTIONS.get(entry.get("command"), "")
 
 
+menu_cache = {}
+
+
 def menu_source(resource="Main.sublime-menu"):
     # Merge contribution points in package order, including localized overrides.
     def merge(dest, entries):
@@ -318,12 +321,24 @@ def menu_source(resource="Main.sublime-menu"):
             if "children" in entry:
                 merge(old.setdefault("children", []), entry["children"])
 
-    result = []
+    # Only cache static definitions. Captions for recent files, checked states
+    # and commands targeting a view are still evaluated on every invocation.
+    sources = []
     for path in sublime.find_resources(resource):
         try:
-            merge(result, sublime.decode_value(sublime.load_resource(path)))
+            sources.append((path, sublime.load_resource(path)))
         except Exception:
             logger.exception("Sublime Mirage could not load menu %s", path)
+    cached = menu_cache.get(resource)
+    if cached and cached[0] == sources:
+        return cached[1]
+    result = []
+    for path, text in sources:
+        try:
+            merge(result, sublime.decode_value(text))
+        except Exception:
+            logger.exception("Sublime Mirage could not parse menu %s", path)
+    menu_cache[resource] = (sources, result)
     return result
 
 
@@ -339,7 +354,7 @@ def popup_tree(window):
 
     def leaf(label, name, args, marked=False):
         index = len(commands) + 1
-        commands[index] = (name, args)
+        commands[index] = (name, dict(args))
         return [label.replace("&", "&&"), index, bool(marked)]
 
     def dynamic(name):
@@ -960,6 +975,7 @@ def plugin_loaded():
 def plugin_unloaded():
     global alive
     alive = False
+    menu_cache.clear()
     if sys.platform == "win32":
         colors.close()
         sublime.load_settings(PREFS).clear_on_change("mirage_frame")

@@ -87,6 +87,28 @@ def version(view):
     return (view.change_count(), settings.get("syntax"), settings.get("color_scheme") or "")
 
 
+def scope_filter(view, size):
+    # Bound the number of Region objects for very large, token-heavy files.
+    if size > 512 * 1024:
+        return lambda pos: view.match_selector(pos, SKIP)
+
+    # pairs visits points in order. Fetch once, only after its cancellation
+    # and candidate-limit checks, and walk the sorted, half-open regions.
+    regions = None
+    current = None
+
+    def skip(pos):
+        nonlocal regions, current
+        if regions is None:
+            regions = iter(view.find_by_selector(SKIP))
+            current = next(regions, None)
+        while current is not None and current.b <= pos:
+            current = next(regions, None)
+        return current is not None and current.a <= pos
+
+    return skip
+
+
 def colorize(view, stamp):
     vid = view.id()
     if not active or not view.is_valid() or pending.get(vid) is not stamp:
@@ -111,7 +133,7 @@ def colorize(view, stamp):
         return not active or vid in pending or not view.is_valid() or state != version(view)
 
     source = view.substr(sublime.Region(0, view.size()))
-    marks = pairs(source, lambda pos: view.match_selector(pos, SKIP), stale)
+    marks = pairs(source, scope_filter(view, len(source)), stale)
     if marks is None or stale():
         return
     buckets = [[] for scope in SCOPES]
