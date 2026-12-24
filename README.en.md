@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/sublime-mirage-wordmark.svg" alt="Sublime Mirage" height="80" />
+  <img src="docs/sublime-mirage-brand.svg" alt="Sublime Mirage" height="80" />
 
   <p><strong>One-click Windows 11 x64 installer for Sublime Text 4 with a compact Ayu Mirage Chinese preset, automatic backup, and one-click restore</strong></p>
 

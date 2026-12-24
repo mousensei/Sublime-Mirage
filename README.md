@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/sublime-mirage-wordmark.svg" alt="Sublime Mirage" height="80" />
+  <img src="docs/sublime-mirage-brand.svg" alt="Sublime Mirage" height="80" />
 
   <p><strong>Windows 11 x64 一键打造紧凑 Ayu Mirage 中文版 Sublime Text 4，自动备份、随时还原</strong></p>
 
