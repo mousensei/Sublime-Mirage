@@ -9,8 +9,8 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.7.0.0")]
-[assembly:AssemblyFileVersion("1.7.0.0")]
+[assembly:AssemblyVersion("1.7.1.0")]
+[assembly:AssemblyFileVersion("1.7.1.0")]
 
 namespace MirageSetup
 {
