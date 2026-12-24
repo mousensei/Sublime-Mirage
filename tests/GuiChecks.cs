@@ -22,7 +22,11 @@ class GuiChecks
             var paint=dialog.GetType().GetMethod("OnPaint",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
             paint.Invoke(dialog,new object[]{new PaintEventArgs(g,dialog.ClientRectangle)});
             g.ResetTransform();
-            foreach(Control child in dialog.Controls)child.DrawToBitmap(bmp,child.Bounds);
+            foreach(Control child in dialog.Controls){
+                var button=child as Choice;
+                if(button!=null && button.Kind=="folder" && button.Text=="")continue;
+                child.DrawToBitmap(bmp,child.Bounds);
+            }
             bmp.Save(Path.Combine(Out,name+".png"),ImageFormat.Png);
         }
     }
@@ -45,6 +49,34 @@ class GuiChecks
             picker.address.Text="\""+fixture+"\\\"";
             picker.Confirm();
             Check(picker.SelectedPath==fixture && picker.DialogResult==DialogResult.OK,"quoted path");
+        }
+        using(var picker=new DirectoryPicker(Path.Combine(fixture,Profile.PortableName),scale,true)){
+            Check(picker.rows[0].Text.EndsWith(@":\"),"install drive list");
+            Check(!String.IsNullOrEmpty(picker.rows[0].Description),"drive space or status");
+            DialogPicture(picker,"drives"+suffix);
+            picker.SetListing("",new[]{@"C:\",@"D:\",@"E:\",@"F:\",@"G:\",@"H:\",@"I:\"});
+            picker.Turn(1);
+            Check(picker.rows[0].Text==@"H:\" && picker.rows[1].Text==@"I:\" &&
+                picker.rows[2].Text=="","multiple drive pages");
+            picker.Turn(-1);
+            Check(picker.rows[0].Text==@"C:\","first drive page");
+            picker.address.Text=Path.GetPathRoot(fixture);
+            picker.folderName.Text="Mirage-"+Path.GetRandomFileName();
+            picker.Confirm();
+            Check(picker.SelectedPath==Path.Combine(Path.GetPathRoot(fixture),picker.folderName.Text),
+                "install at drive root");
+        }
+        using(var picker=new DirectoryPicker(Path.Combine(fixture,Profile.PortableName),scale,true)){
+            picker.Navigate(fixture);
+            foreach(var name in new[]{"..","Packages","bad:name","NUL","name.",@"a\b"}){
+                picker.folderName.Text=name;
+                picker.Confirm();
+                Check(picker.DialogResult==DialogResult.None,"reject folder "+name);
+            }
+            picker.folderName.Text="我的编辑器 4";
+            picker.Confirm();
+            Check(picker.SelectedPath==Path.Combine(fixture,"我的编辑器 4") &&
+                picker.DialogResult==DialogResult.OK && !Directory.Exists(picker.SelectedPath),"new folder");
         }
         using(var notice=new Notice("安装程序已打开","请切换回原窗口继续操作。",scale))
             DialogPicture(notice,"notice"+suffix);
@@ -79,7 +111,7 @@ class GuiChecks
         var data=new Profile{Need=Requirement.Ready};
         using(var win=new Setup(data,1f)){
             Frame(win);
-            Picture(win,"installer");
+            Picture(win,"configured");
             win.Choose(true);
             data.Need=Requirement.Packages;data.MissingManager=true;win.RefreshStatus();
             Check(win.primary.Text=="下载并安装","manager-only UI");
@@ -91,12 +123,28 @@ class GuiChecks
         }
         data.Installed=false;
         data.Need=Requirement.Editor;data.MissingManager=true;data.Root=Path.Combine(data.PortableDir,"Data");
+        using(var win=new Setup(data,1f))Picture(win,"installer");
         using(var win=new Setup(data,1.5f)){
             Frame(win);
             Check(win.primary.Text=="下载并安装" && win.launch.Selected,"one-click UI");
+            Check(win.change.Text=="更改位置","fresh install picker");
             Picture(win,"large");
+            string destination=Path.Combine(Out,"新的目录 "+Path.GetRandomFileName());
+            data.SelectInstall(destination);
+            data.IsRunning=()=>false;
+            data.Scan();
+            win.RefreshStatus();
+            Check(data.Need==Requirement.Editor && data.Root==Path.Combine(destination,"Data"),
+                "manual destination survives scan");
+            Picture(win,"custom");
+            Directory.CreateDirectory(data.PortableDir);
+            data.Scan();
+            Check(!data.CanProceed && data.Need==Requirement.Occupied,"destination appeared after selection");
+            Directory.Delete(data.PortableDir);
+            data.Scan();
             win.SetPage(ScreenMode.Help);Picture(win,"details");
         }
+        data=new Profile();
         data.Scan();Console.WriteLine("Local check only: "+data.Need);
         if(args.Length<2)return;
         if(args[1]=="network"){BootstrapChecks.Run(Out);return;}

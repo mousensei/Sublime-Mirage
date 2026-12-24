@@ -41,15 +41,17 @@ namespace MirageSetup
                 if(ok) Art.Line(g,Art.Panel,1.8f,328,348,331,351,336,345);
                 else {Art.Line(g,Art.Panel,2,332,344,332,349);Art.Disc(g,Art.Panel,332,352,1);}
                 Art.Label(g,status,347,332,action!=""?355:468,32,13.5f,tint);
-                Art.Label(g,"配置目录",321,375,75,32,13,Art.Dim);
-                string folder=profile.IsPortable?@"%LOCALAPPDATA%\Programs\Sublime Text (Mirage)\Data":
-                    profile.Root==Profile.DefaultRoot?@"%APPDATA%\Sublime Text":profile.Root;
+                Art.Label(g,profile.ChoosingInstall?"安装目录":"配置目录",321,375,75,32,13,Art.Dim);
+                string folder=profile.ChoosingInstall?profile.PortableDir:profile.Root;
+                if(profile.IsPortable && profile.PortableDir==Profile.DefaultPortable)
+                    folder=@"%LOCALAPPDATA%\Programs\Sublime Text (Mirage)"+(profile.ChoosingInstall?"":@"\Data");
+                else if(folder==Profile.DefaultRoot)folder=@"%APPDATA%\Sublime Text";
                 Art.Label(g,folder,397,371,323,41,13,Art.Dim,false,false,true,"Segoe UI");
             }else if(page==ScreenMode.Help){
                 Title(g,"自动安装详情","仅下载缺少的组件，写入前校验文件。");
                 var steps=new[]{
                     profile.Need==Requirement.Editor?
-                        "从 Sublime Text 官网下载 Build 4215 便携版，安装到当前用户目录，并创建开始菜单快捷方式。":
+                        "从官网下载 Sublime Text Build 4215 便携版，安装到所选位置，并创建开始菜单快捷方式。":
                         "使用已有的 Sublime Text，保留现有程序文件。",
                     "从 Sublime HQ 官方 GitHub 下载 Package Control 4.2.8。首次启动时联网安装主题和插件。",
                     "还原时保留编辑器和 Package Control。不会更改默认应用或系统环境变量。"};

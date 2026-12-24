@@ -40,7 +40,7 @@ namespace MirageSetup
             Uri uri=new Uri(url);
             for(int redirect=0;redirect<5 && Allowed(uri);redirect++){
                 var request=(HttpWebRequest)WebRequest.Create(uri);
-                request.UserAgent="Sublime-Mirage-Setup/1.3";
+                request.UserAgent="Sublime-Mirage-Setup/1.6";
                 request.AllowAutoRedirect=false;
                 request.Timeout=30000;
                 request.ReadWriteTimeout=30000;
@@ -105,8 +105,10 @@ namespace MirageSetup
         static void Shortcut(string program,string directory)
         {
             Directory.CreateDirectory(directory);
-            var link=Path.Combine(directory,"Sublime Text (Mirage).lnk");
-            if(File.Exists(link))return;
+            var link=Path.Combine(directory,Profile.PortableName+".lnk");
+            // Preserve existing shortcuts when the user installs another copy.
+            for(int i=2;File.Exists(link);i++)
+                link=Path.Combine(directory,Profile.PortableName+" ("+i+").lnk");
             Type type=Type.GetTypeFromProgID("WScript.Shell",true);
             var shell=Activator.CreateInstance(type);
             var shortcut=type.InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{link});
@@ -149,6 +151,13 @@ namespace MirageSetup
                 string pc=Path.Combine(temp,"manager.zip");
                 if(fresh){
                     if(Directory.Exists(folder) || File.Exists(folder))throw new IOException("目标目录已存在，不会覆盖。\n"+folder);
+                    // Check write access on the chosen drive before downloading.
+                    try{
+                        string parent=Directory.CreateDirectory(Path.GetDirectoryName(folder)).FullName;
+                        stage=Directory.CreateDirectory(Path.Combine(parent,"mirage-"+Guid.NewGuid().ToString("N"))).FullName;
+                    }catch(UnauthorizedAccessException){
+                        throw new IOException("无法写入所选位置，请更改为有写入权限的文件夹。\n"+folder);
+                    }
                     Download(EditorUrl,EditorHash,editorZip,40000000,"Sublime Text 4",0,37,progress);
                     offset=37;
                 }
@@ -158,8 +167,6 @@ namespace MirageSetup
                 }
                 if(fresh){
                     progress(offset,"正在安装 Sublime Text 便携版");
-                    Directory.CreateDirectory(Path.GetDirectoryName(folder));
-                    stage=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(folder),"mirage-"+Path.GetRandomFileName())).FullName;
                     ExtractEditor(editorZip,stage);
                     root=Path.Combine(stage,"Data");
                     offset+=4;
@@ -188,6 +195,9 @@ namespace MirageSetup
                     Directory.Move(stage,folder);
                     stage=null;
                     plan.Editor=Path.Combine(folder,EditorFile);
+                    try{plan.RememberInstall();}
+                    catch(IOException){note+=" 无法记录安装位置，下次请手动选择 Data 目录。";}
+                    catch(UnauthorizedAccessException){note+=" 无法记录安装位置，下次请手动选择 Data 目录。";}
                     try{Shortcut(plan.Editor,plan.Programs);}
                     catch(Exception){note+=" 未能创建快捷方式，可从安装目录启动编辑器。";}
                 }

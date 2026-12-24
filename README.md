@@ -15,17 +15,20 @@ Windows 11 x64 · Sublime Text 4 · 自动备份原配置 · 支持一键还原
 ## 第一次安装
 
 1. 下载并双击 **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**。新电脑无需提前安装编辑器、Package Control 或 Python。已打开 Sublime Text 时，请保存文件并退出所有窗口。
-2. 选择 **完整同款** 或 **仅外观**，点击 **下载并安装**。组件齐全时按钮显示 **开始安装**。
-3. 保持联网。默认会启动已校验的编辑器，由 Package Control 自动下载主题和插件。若下载完仍未切换外观，请重启一次编辑器。
+2. 选择 **完整同款** 或 **仅外观**。全新安装时，点 **更改位置**，选择磁盘或已有文件夹，填写新文件夹名，点 **确认位置**。例如选 D 盘并保留默认名称，就会安装到 `D:\Sublime Text (Mirage)`。
+3. 核对安装路径，点击 **下载并安装**。组件齐全时按钮显示 **开始安装**。
+4. 保持联网。默认会启动已校验的编辑器，由 Package Control 自动下载主题和插件。若下载完仍未切换外观，请重启一次编辑器。
 
 | 当前电脑 | 安装器会做什么 |
 | --- | --- |
-| 没有检测到 Sublime Text 4 | 从[官网](https://www.sublimetext.com/download)下载 Windows x64 便携版 Build 4215，在当前用户目录安装，创建开始菜单快捷方式，并安装 Package Control |
+| 没有检测到 Sublime Text 4 | 从[官网](https://www.sublimetext.com/download)下载 Windows x64 便携版 Build 4215，在所选位置安装，创建开始菜单快捷方式，并安装 Package Control |
 | 有编辑器，缺少 Package Control | 从 [Sublime HQ](https://github.com/sublimehq/package_control/releases/tag/4.2.8) 下载安装 Package Control 4.2.8，保留原编辑器 |
 | 已有两个组件 | 直接备份和应用预设，跳过组件下载 |
 
-- 新装目录为 `%LOCALAPPDATA%\Programs\Sublime Text (Mirage)`。Sublime Text 可免费评估，持续使用需[购买许可](https://www.sublimetext.com/download)。不会自动购买或更改默认应用。
-- 已有其他位置的便携版时，请先点 **更改目录** 选择其 `Data` 文件夹。自动启动仅适用于通过校验的 Build 4215，其他版本请手动打开。
+- 默认安装到 `%LOCALAPPDATA%\Programs\Sublime Text (Mirage)`。点 **更改位置** 可查看盘符和可用空间。请选择可写的本地磁盘，目标文件夹由安装程序新建，遇到同名文件或文件夹会提示改名。
+- 安装程序在 `%LOCALAPPDATA%\Sublime Mirage\portable.txt` 记录最近一次成功安装的便携版位置，用于再次检测和还原。还原会保留编辑器和这个位置记录。
+- 已有便携版时，点 **更改目录** 选择它的 `Data` 文件夹。若首页显示 **更改位置**，在位置选择框左下角点 **使用已有配置**。反过来，也可以在配置目录选择框点 **全新安装到其他位置**。
+- 自动启动仅适用于通过校验的 Build 4215，其他版本请手动打开。Sublime Text 可免费评估，持续使用需[购买许可](https://www.sublimetext.com/download)。不会自动购买或更改默认应用。
 - 下载后会核对 SHA-256。请确保可以访问 Sublime Text 官网、GitHub 和 Package Control。完整模式下，部分语言工具可能另有安装提示。
 - 可选字体为 [Maple Mono NF CN](https://github.com/subframe7536/maple-font/releases)。未检测到时保留原字体，两种模式都使用 16 号字号。
 

@@ -9,8 +9,8 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.5.1.0")]
-[assembly:AssemblyFileVersion("1.5.1.0")]
+[assembly:AssemblyVersion("1.6.0.0")]
+[assembly:AssemblyFileVersion("1.6.0.0")]
 
 namespace MirageSetup
 {
@@ -86,11 +86,12 @@ namespace MirageSetup
 
         internal void RefreshStatus()
         {
+            change.Text=change.AccessibleName=profile.ChoosingInstall?"更改位置":"更改目录";
             switch(profile.Need){
                 case Requirement.Editor:status="将安装 Sublime Text 4 便携版和 Package Control"; action="安装详情";break;
                 case Requirement.Profile:status="将初始化 Sublime Text 配置目录";action="";break;
                 case Requirement.Packages:status="已找到编辑器，将自动安装 Package Control";action="安装详情";break;
-                case Requirement.Occupied:status="便携版目标目录已被占用，请检查目录或手动选择已有配置";action="";break;
+                case Requirement.Occupied:status="安装目录已被占用，请更改位置或选择已有配置";action="";break;
                 case Requirement.Windows:status="此版本需要 Windows 11 x64"; action="";break;
                 case Requirement.Incomplete:status="现有备份缺失清单，请检查备份目录";action="";break;
                 case Requirement.Running:status="请保存文件并退出所有 Sublime Text 窗口";action="";break;
@@ -138,9 +139,17 @@ namespace MirageSetup
 
         void ChangeFolder()
         {
-            using(var browse=new DirectoryPicker(profile.Root,scale)){
-                if(browse.ShowDialog(this)==DialogResult.OK){
+            bool install=profile.ChoosingInstall;
+            while(true){
+                using(var browse=new DirectoryPicker(install?profile.PortableDir:profile.Root,scale,install)){
+                    var result=browse.ShowDialog(this);
+                    if(result==DialogResult.Retry){install=!install;continue;}
+                    if(result!=DialogResult.OK)return;
                     string candidate=browse.SelectedPath;
+                    if(install){
+                        profile.SelectInstall(candidate);
+                        Rescan();return;
+                    }
                     if(File.Exists(Path.Combine(candidate,Bootstrap.EditorFile)))
                         candidate=Directory.Exists(Path.Combine(candidate,"Data")) ?
                             Path.Combine(candidate,"Data") : Profile.DefaultRoot;
@@ -151,9 +160,8 @@ namespace MirageSetup
                         message="请选择包含 Packages 的数据目录。便携版通常使用安装目录下的 Data 文件夹。";
                         SetPage(ScreenMode.Error);return;
                     }
-                    profile.Manual=true;
-                    profile.Root=candidate;
-                    Rescan();
+                    profile.SelectProfile(candidate);
+                    Rescan();return;
                 }
             }
         }

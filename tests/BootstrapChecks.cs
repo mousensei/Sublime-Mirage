@@ -12,12 +12,12 @@ internal static class BootstrapChecks
     {
         string temp=Directory.CreateDirectory(Path.Combine(directory,"fresh-"+Path.GetRandomFileName())).FullName;
         var profile=new Profile{
-            PortableDir=Path.Combine(temp,"便携版 Sublime Text"),
+            LocationFile=Path.Combine(temp,"settings","portable.txt"),
             Programs=Path.Combine(temp,"Shortcuts"),
             IsRunning=()=>false
         };
-        profile.Root=Path.Combine(profile.PortableDir,"Data");
-        profile.Evaluate(22621,false,false);
+        profile.SelectInstall(Path.Combine(temp,"便携版 Sublime Text"));
+        profile.Scan();
         Assert(profile.Need==Requirement.Editor,"missing editor");
         int last=0;
         Bootstrap.Install(profile,"appearance",(n,t)=>{
@@ -30,10 +30,16 @@ internal static class BootstrapChecks
         Assert(Bootstrap.Matches(pc,Bootstrap.ManagerHash),"Package Control");
         Assert(File.Exists(Path.Combine(profile.Programs,"Sublime Text (Mirage).lnk")),"shortcut");
         Assert(!Bootstrap.Matches(pc,Bootstrap.EditorHash),"negative digest check");
-        profile.Evaluate(22621,false,true);
+        var reopened=new Profile{LocationFile=profile.LocationFile,IsRunning=()=>false};
+        reopened.Scan();
+        Assert(reopened.Installed && reopened.Root==profile.Root && reopened.Editor==profile.Editor,"rediscovery");
+        profile=reopened;
+        profile.Programs=Path.Combine(temp,"Shortcuts");
         Assert(profile.Installed && !profile.MissingManager,"installed");
         Bootstrap.Install(profile,"uninstall",(n,t)=>{});
         Assert(File.Exists(pc) && File.Exists(profile.Editor),"preserve editor and manager");
+        profile.Scan();
+        Assert(!profile.Installed && profile.Need==Requirement.Ready && profile.Root==Path.GetDirectoryName(Path.GetDirectoryName(pc)),"reuse after restore");
 
         string other=Directory.CreateDirectory(Path.Combine(temp,"existing")).FullName;
         var existing=new Profile{Root=other,IsRunning=()=>false,PortableDir=Path.Combine(temp,"should-not-exist")};

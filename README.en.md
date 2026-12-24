@@ -15,8 +15,9 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 ## Installation
 
 1. Download and run **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**. No editor, package manager or Python installation is required beforehand. If Sublime is running, save your files and exit it first.
-2. Choose **完整同款** (Full) or **仅外观** (Appearance). Click **下载并安装** (Download and install), or **开始安装** (Install) when both components are already present.
-3. Stay online. By default the verified editor starts and Package Control downloads the theme and plugins. Restart if the theme has not switched after downloads finish.
+2. Choose **完整同款** (Full) or **仅外观** (Appearance). For a new installation, click **更改位置** (Change location), select a drive or parent folder, enter a new folder name and click **确认位置** (Confirm). Selecting drive D with the default name installs to `D:\Sublime Text (Mirage)`.
+3. Check the path and click **下载并安装** (Download and install), or **开始安装** (Install) when both components are already present.
+4. Stay online. By default the verified editor starts and Package Control downloads the theme and plugins. Restart if the theme has not switched after downloads finish.
 
 | Environment | Installer action |
 | --- | --- |
@@ -24,8 +25,10 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 | Existing editor, missing Package Control | Install [Package Control 4.2.8](https://github.com/sublimehq/package_control/releases/tag/4.2.8) without replacing the editor |
 | Both present | Skip component downloads and apply the preset with a backup |
 
-- New installs use `%LOCALAPPDATA%\Programs\Sublime Text (Mirage)`. Sublime Text is free to evaluate and [requires a license for continued use](https://www.sublimetext.com/download). Setup makes no purchases or default app changes.
-- For an existing portable copy elsewhere, choose its `Data` directory via **更改目录** before installing. Auto-launch is limited to verified Build 4215 binaries. Open other versions manually.
+- The default location is `%LOCALAPPDATA%\Programs\Sublime Text (Mirage)`. The picker shows drive letters and available space. Choose a writable local drive and a new folder name. Setup leaves existing files and folders untouched.
+- Setup records the last successful portable install in `%LOCALAPPDATA%\Sublime Mirage\portable.txt` for detection and restore. Restoring the preset keeps the editor and this record.
+- To use an existing portable copy, select its `Data` folder via **更改目录** (Change directory). In the install location picker, click **使用已有配置** (Use existing profile) to switch modes. The profile picker also offers **全新安装到其他位置** (Install a new copy elsewhere).
+- Auto-launch is limited to verified Build 4215 binaries. Open other versions manually. Sublime Text is free to evaluate and [requires a license for continued use](https://www.sublimetext.com/download). Setup makes no purchases or default app changes.
 - Setup checks SHA-256 before using downloads. Allow access to Sublime Text, GitHub and Package Control. Some optional language tools may require additional setup.
 - [Maple Mono NF CN](https://github.com/subframe7536/maple-font/releases) is optional. Setup keeps the current family if missing and uses size 16.
 

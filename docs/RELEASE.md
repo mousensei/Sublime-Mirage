@@ -19,9 +19,9 @@ The GUI uses the Windows .NET Framework C# compiler. The checks render the insta
 
 ### 组件下载测试 / Download checks
 
-运行 `build\GuiChecks.exe build network` 会实际下载官方便携版和 Package Control，并在构建目录验证全新安装、只补装插件管理器、文件冲突回滚、重复安装和快捷方式。此测试不会启动编辑器。请勿发布构建目录中的测试数据。
+运行 `build\GuiChecks.exe build network` 会实际下载官方便携版和 Package Control，并在构建目录验证自定义安装路径、再次检测、还原后复用、只补装插件管理器、文件冲突回滚和快捷方式。此测试不会启动编辑器。请勿发布构建目录中的测试数据。
 
-Run `build\GuiChecks.exe build network` to test the upstream downloads, fresh portable install, missing package manager, conflict rollback, reuse and shortcut creation in an isolated build folder. This check does not launch Sublime Text. Exclude all test data from release assets.
+Run `build\GuiChecks.exe build network` to test upstream downloads, a custom portable destination, rediscovery, reuse after restore, missing package manager, conflict rollback and shortcut creation in an isolated build folder. This check does not launch Sublime Text. Exclude all test data from release assets.
 
 更新组件时，请同步核验 `setup/Bootstrap.cs` 中的下载地址、压缩包校验值、编辑器可执行文件校验值以及界面版本文案。Verify upstream URLs and package and binary digests before updating component pins.
 

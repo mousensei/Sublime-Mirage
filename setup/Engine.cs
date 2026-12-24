@@ -16,16 +16,59 @@ namespace MirageSetup
         public static readonly string DefaultRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sublime Text");
         public string Root=DefaultRoot;
-        public string PortableDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Programs","Sublime Text (Mirage)");
+        public const string PortableName="Sublime Text (Mirage)";
+        static readonly string Local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        public static readonly string DefaultPortable=Path.Combine(Local,"Programs",PortableName);
+        public string PortableDir=DefaultPortable;
+        public string LocationFile=Path.Combine(Local,"Sublime Mirage","portable.txt");
         public string Programs=Environment.GetFolderPath(Environment.SpecialFolder.Programs);
         public string Editor;
-        public bool Installed,MissingManager,Manual;
+        public bool Installed,MissingManager;
+        enum Destination { Automatic, NewPortable, Existing }
+        Destination selection;
         public Requirement Need;
         public Func<bool> IsRunning=EditorRunning;
         public bool CanProceed {get {return Need==Requirement.Ready || Need==Requirement.Editor ||
             Need==Requirement.Profile || Need==Requirement.Packages;}}
         public bool IsPortable {get {return Root.Equals(Path.Combine(PortableDir,"Data"),StringComparison.OrdinalIgnoreCase);}}
+        public bool ChoosingInstall {get {return selection==Destination.NewPortable ||
+            Need==Requirement.Editor || Need==Requirement.Occupied;}}
+
+        public void SelectInstall(string folder)
+        {
+            selection=Destination.NewPortable;
+            PortableDir=folder;
+            Root=Path.Combine(folder,"Data");
+        }
+
+        public void SelectProfile(string folder)
+        {
+            selection=Destination.Existing;
+            Root=folder;
+        }
+
+        // Only remember completed installations. A moved or disconnected drive
+        // must not become a new download destination on the next launch.
+        public void RememberInstall()
+        {
+            selection=Destination.Existing;
+            Directory.CreateDirectory(Path.GetDirectoryName(LocationFile));
+            File.WriteAllText(LocationFile,PortableDir);
+        }
+
+        string SavedInstall()
+        {
+            try{
+                if(!File.Exists(LocationFile))return null;
+                string path=File.ReadAllText(LocationFile).Trim();
+                if(path.Length>3 && path[1]==':' && path[2]=='\\' && Directory.Exists(Path.Combine(path,"Data"))
+                    && IsEditor(Path.Combine(path,Bootstrap.EditorFile)))return Path.GetFullPath(path);
+            }catch(IOException){}
+            catch(UnauthorizedAccessException){}
+            catch(ArgumentException){}
+            catch(NotSupportedException){}
+            return null;
+        }
 
         static bool IsEditor(string path)
         {
@@ -63,34 +106,38 @@ namespace MirageSetup
         public void Scan()
         {
             string normal=InstalledEditor();
-            string portable=Path.Combine(PortableDir,Bootstrap.EditorFile);
-            var portableRoot=Path.Combine(PortableDir,"Data");
-            if(!Manual){
-                if(File.Exists(Path.Combine(DefaultRoot,@"Sublime-Mirage-Backup\manifest.json")))
+            if(selection==Destination.Automatic){
+                string saved=SavedInstall();
+                PortableDir=saved ?? DefaultPortable;
+                var portableRoot=Path.Combine(PortableDir,"Data");
+                if(saved!=null)
+                    Root=portableRoot;
+                else if(File.Exists(Path.Combine(DefaultRoot,@"Sublime-Mirage-Backup\manifest.json")))
                     Root=DefaultRoot;
                 else if(File.Exists(Path.Combine(portableRoot,@"Sublime-Mirage-Backup\manifest.json")) || normal==null)
                     Root=portableRoot;
                 else Root=Directory.Exists(Path.Combine(Path.GetDirectoryName(normal),"Data")) ?
                     Path.Combine(Path.GetDirectoryName(normal),"Data") : DefaultRoot;
             }
-            Editor=IsPortable ? portable : Root.Equals(DefaultRoot,StringComparison.OrdinalIgnoreCase) ?
+            Editor=IsPortable ? Path.Combine(PortableDir,Bootstrap.EditorFile) : Root.Equals(DefaultRoot,StringComparison.OrdinalIgnoreCase) ?
                 normal : Path.Combine(Path.GetDirectoryName(Root) ?? Root,Bootstrap.EditorFile);
             bool found=IsEditor(Editor);
             if(!found) Editor=null;
-            Evaluate(Environment.OSVersion.Version.Build,IsRunning(),found || (Manual && !IsPortable));
+            Evaluate(Environment.OSVersion.Version.Build,IsRunning(),found || selection==Destination.Existing);
         }
 
         public void Evaluate(int build,bool running,bool found)
         {
             var backup=Path.Combine(Root,"Sublime-Mirage-Backup");
-            Installed=File.Exists(Path.Combine(backup,"manifest.json"));
+            bool fresh=selection==Destination.NewPortable;
+            Installed=!fresh && File.Exists(Path.Combine(backup,"manifest.json"));
             bool profile=Directory.Exists(Path.Combine(Root,"Packages"));
             MissingManager=!File.Exists(Path.Combine(Root,Bootstrap.ManagerFile))
                 && !Directory.Exists(Path.Combine(Root,@"Packages\Package Control"));
             if(build<22000)Need=Requirement.Windows;
             else if(running)Need=Requirement.Running;
-            else if(Directory.Exists(backup) && !Installed)Need=Requirement.Incomplete;
-            else if(!Installed && !found)Need=Directory.Exists(PortableDir) || File.Exists(PortableDir) ?
+            else if(!fresh && Directory.Exists(backup) && !Installed)Need=Requirement.Incomplete;
+            else if(fresh || (!Installed && !found))Need=Directory.Exists(PortableDir) || File.Exists(PortableDir) ?
                 Requirement.Occupied : Requirement.Editor;
             else if(!Installed && MissingManager)Need=Requirement.Packages;
             else if(!Installed && !profile)Need=Requirement.Profile;
