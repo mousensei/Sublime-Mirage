@@ -115,13 +115,13 @@ def schedule(view, delay=0):
 
 class BracketDepthColorsListener(sublime_plugin.EventListener):
     def on_load(self, view):
-        schedule(view, 120)
+        schedule(view)
 
     def on_clone(self, view):
-        schedule(view, 100)
+        schedule(view)
 
     def on_activated(self, view):
-        schedule(view, 60)
+        schedule(view)
 
     def on_post_text_command(self, view, command_name, args):
         if command_name in ("set_file_type", "set_syntax"):
@@ -155,7 +155,7 @@ def plugin_loaded():
 def refresh_all():
     for win in sublime.windows():
         for view in win.views():
-            schedule(view, 180)
+            schedule(view)
 
 
 def plugin_unloaded():

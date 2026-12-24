@@ -823,6 +823,17 @@ def finish_install():
         sublime.save_settings(PREFS)
 
 
+def recover_launcher(hwnd):
+    # A terminated launcher must not leave its editor transparent.
+    window = wt.HWND(hwnd)
+    if api.GetPropW(window, "SublimeMirage.Starting.v1"):
+        flags = get_style(hwnd, -20)
+        if flags & 0x80000:
+            api.SetLayeredWindowAttributes(window, 0, 255, 2)
+            set_style(hwnd, -20, flags & ~0x80000)
+        api.RemovePropW(window, "SublimeMirage.Starting.v1")
+
+
 def observe():
     if alive and sys.platform == "win32":
         finish_install()
@@ -863,7 +874,7 @@ class CompactWindowFrameEvents(sublime_plugin.EventListener):
         return ("compact_editor_context", {"location": dict(event)})
 
     def on_new_window(self, window):
-        sublime.set_timeout(sync, 300)
+        sublime.set_timeout(sync)
 
     def on_pre_close_window(self, window):
         stop(window.id())
@@ -891,7 +902,11 @@ def plugin_loaded():
     alive = True
     mark(False)
     sublime.load_settings(PREFS).add_on_change("mirage_frame", changed)
-    sublime.set_timeout(observe, 350)
+    for w in sublime.windows():
+        handle = w.hwnd()
+        if handle and api.GetPropW(wt.HWND(handle), "SublimeMirage.Starting.v1"):
+            sublime.set_timeout_async(lambda h=handle: recover_launcher(h), 3100)
+    sublime.set_timeout(observe)
 
 
 def plugin_unloaded():

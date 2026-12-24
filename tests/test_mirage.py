@@ -88,7 +88,12 @@ class Install(unittest.TestCase):
         self.assertIn("LSP-ruff", m.decode(self.pc.read_bytes())["installed_packages"])
         bindings = m.decode((self.user / m.KEYS).read_bytes())
         self.assertIn({"keys": ["ctrl+alt+l"], "command": "lsp_format_document"}, bindings)
-        self.assertEqual(len(bindings), 2)
+        self.assertEqual(len(bindings), 3)
+        self.assertIn({"keys": ["alt+/"], "command": "auto_complete",
+                       "args": {"disable_auto_insert": True}}, bindings)
+        prefs = m.decode(self.prefs.read_bytes())
+        self.assertIs(prefs["auto_complete"], False)
+        self.assertIs(prefs["auto_complete_include_snippets_when_typing"], False)
         for path in self.user.glob("LSP-*.sublime-settings"):
             caps = m.decode(path.read_bytes())["disabled_capabilities"]
             self.assertFalse(caps.get("documentFormattingProvider"))
@@ -117,9 +122,28 @@ class Install(unittest.TestCase):
                 original = m.dump([{"keys": [chord], "command": "mine"}])
                 keys.write_bytes(original)
                 m.install(self.root, "full")
-                self.assertEqual([b["command"] for b in m.decode(keys.read_bytes())], ["mine", added])
+                self.assertEqual([b["command"] for b in m.decode(keys.read_bytes())], ["mine", added, "auto_complete"])
                 m.uninstall(self.root)
                 self.assertEqual(keys.read_bytes(), original)
+
+    def test_completion_conflict_and_appearance(self):
+        keys = self.user / m.KEYS
+        original = m.dump([{"keys": ["alt+/"], "command": "mine"}])
+        keys.write_bytes(original)
+        for mode in ("full", "appearance"):
+            m.install(self.root, mode)
+            current = m.decode(keys.read_bytes())
+            self.assertNotIn("auto_complete", [x["command"] for x in current])
+            prefs = m.decode(self.prefs.read_bytes())
+            self.assertEqual("auto_complete" in prefs, mode == "full")
+            self.assertEqual(prefs["caret_style"], "smooth")
+            for name in ("MirageSavePrompt.py", "MirageRoundEnd.py", "MirageLauncher.py",
+                         "CompactFrameSupport/MirageOpen.cs", "CompactFrameSupport/launcher.py"):
+                self.assertTrue((self.user / name).is_file(), name)
+            self.assertFalse((self.root / "MirageLauncher").exists())
+            m.uninstall(self.root)
+            self.assertEqual(keys.read_bytes(), original)
+            self.assertEqual(self.prefs.read_bytes(), self.orig)
 
     def test_edits_and_key_conflicts(self):
         keys = self.user / m.KEYS

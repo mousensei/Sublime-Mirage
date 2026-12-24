@@ -206,6 +206,7 @@ def prepare(root, mode):
         if f.is_file() and f.suffix in {
             ".py",
             ".pyw",
+            ".cs",
             ".png",
             ".sublime-menu",
             ".sublime-commands",
@@ -237,11 +238,12 @@ def prepare(root, mode):
         raise ValueError("Bad keymap")
     updated = current.copy()
     for binding in config("keys.json"):
-        formatting = binding["command"] == "lsp_format_document"
-        if formatting and mode != "full":
+        command = binding["command"]
+        if command != "toggle_compact_window_frame" and mode != "full":
             continue
         if shortcut_taken(updated, binding):
-            label = "LSP: Format File" if formatting else "Toggle Title Bar"
+            label = {"lsp_format_document": "LSP: Format File", "auto_complete": "Show Completions",
+                     "toggle_compact_window_frame": "Toggle Title Bar"}[command]
             print("Existing shortcut preserved. Use command palette:", label)
         else:
             updated.append(binding)
@@ -260,6 +262,10 @@ def prepare(root, mode):
         "file_icon_theme": "A File Icon.sublime-file-icons",
         "font_size": 16,
         "match_brackets": False,
+        "caret_style": "smooth",
+        "caret_extra_width": 1,
+        "caret_extra_top": 2,
+        "caret_extra_bottom": 2,
         "compact_window_frame": True,
         "themed_title_bar": False,
         "ui_native_titlebar": True,
@@ -275,6 +281,8 @@ def prepare(root, mode):
         prefs["compact_window_frame"] = False
     if mode == "full":
         prefs.update(word_wrap=True, wrap_width=0, index_files=True, show_definitions=False)
+        prefs.update(auto_complete=False, auto_complete_delay=300, auto_complete_include_snippets=True,
+                     auto_complete_include_snippets_when_typing=False, auto_complete_commit_on_tab=True)
         settings("LSP.sublime-settings", config("lsp.json"))
         for pkg in FULL:
             if not pkg.startswith("LSP-"):
@@ -380,6 +388,10 @@ def uninstall(root, rollback=False):
         else:
             print("Kept locally edited file:", path)
     if not rollback:
+        # Restore only a launcher installed by this profile, before deleting its files.
+        if str(USER / "MirageLauncher.py") in entries and (root / "MirageLauncher/state.json").is_file():
+            manager = runpy.run_path(str(BASE / "preset/CompactFrameSupport/launcher.py"))
+            manager["disable"](root)
         step(48, "restore")
     for path, data in changes.items():
         if data is not None:

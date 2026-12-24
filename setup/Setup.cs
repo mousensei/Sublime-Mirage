@@ -9,8 +9,8 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.4.0.0")]
-[assembly:AssemblyFileVersion("1.4.0.0")]
+[assembly:AssemblyVersion("1.5.0.0")]
+[assembly:AssemblyFileVersion("1.5.0.0")]
 
 namespace MirageSetup
 {
@@ -40,8 +40,8 @@ namespace MirageSetup
             MaximizeBox=false; DoubleBuffered=true;
             ClientSize=new Size(Px(860),Px(536));
             BackColor=Art.Bg;
-            full=Add("mode","完整同款","外观、自动换行、编码转换、代码补全和手动格式化",322,105,500,82,()=>Choose(false));
-            theme=Add("theme","仅外观","中文菜单、紧凑标签栏和彩虹括号，保留原有补全设置",322,198,500,82,()=>Choose(true));
+            full=Add("mode","完整同款","外观、自动换行、编码转换、手动补全和格式化",322,105,500,82,()=>Choose(false));
+            theme=Add("theme","仅外观","紧凑标签栏、彩虹括号和圆角光标，保留原有补全设置",322,198,500,82,()=>Choose(true));
             help=Add("link","","",701,332,121,32,HelpClick);
             change=Add("link","更改目录","",728,376,94,32,ChangeFolder);
             launch=Add("check","完成后启动 Sublime Text","自动打开编辑器，联网安装插件",319,462,230,41,ToggleLaunch);

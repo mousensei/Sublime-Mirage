@@ -121,6 +121,10 @@ class GuiChecks
             Check(File.Exists(Path.Combine(userDir,"LSP-ruff.sublime-settings"))==(mode=="full"),"Ruff profile");
             string keymap=Path.Combine(userDir,"Default (Windows).sublime-keymap");
             Check((File.Exists(keymap) && File.ReadAllText(keymap).Contains("ctrl+alt+l"))==(mode=="full"),"format key");
+            Check((File.Exists(keymap) && File.ReadAllText(keymap).Contains("alt+/"))==(mode=="full"),"completion key");
+            foreach (string plugin in new[]{"MirageRoundEnd.py","MirageSavePrompt.py","MirageLauncher.py",
+                                            @"CompactFrameSupport\MirageOpen.cs",@"CompactFrameSupport\launcher.py"})
+                Check(File.Exists(Path.Combine(userDir,plugin))==data.Installed,plugin);
             if(!data.Installed)Check(File.ReadAllText(prefs)==original,"rollback");
             Console.WriteLine("Passed "+mode+" with "+events+" progress reports");
         }

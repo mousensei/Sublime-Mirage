@@ -1,4 +1,5 @@
 [
     { "keys": ["ctrl+alt+shift+t"], "command": "toggle_compact_window_frame" },
-    { "keys": ["ctrl+alt+l"], "command": "lsp_format_document" }
+    { "keys": ["ctrl+alt+l"], "command": "lsp_format_document" },
+    { "keys": ["alt+/"], "command": "auto_complete", "args": { "disable_auto_insert": true } }
 ]

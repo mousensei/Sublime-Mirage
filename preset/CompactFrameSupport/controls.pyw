@@ -21,6 +21,7 @@ h = os.getppid()
 k = c.WinDLL("kernel32")
 k.OpenProcess.restype = t.HANDLE
 parent = t.HANDLE(k.OpenProcess(0x100000, False, h))
+was_editor = u.GetForegroundWindow() == target
 root = tk.Tk()
 root.withdraw()
 root.overrideredirect(True)
@@ -37,6 +38,9 @@ u.SetWindowLongPtrW.argtypes = [t.HWND, c.c_int, c.c_ssize_t]
 u.SetWindowLongPtrW.restype = c.c_ssize_t
 u.SetWindowLongPtrW(hw, -8, target)
 u.SetWindowLongPtrW(hw, -20, (u.GetWindowLongW(hw, -20) | 0x08000080) & ~0x40000)
+# Tk can activate its native wrapper before WS_EX_NOACTIVATE takes effect.
+if was_editor and u.GetForegroundWindow() == hw.value:
+    u.SetForegroundWindow(owner)
 units = []
 drag_zones = []
 next_check = 0.0
@@ -897,6 +901,9 @@ def follow():
     u.GetWindowThreadProcessId(owner, c.byref(pid))
     if not u.IsWindow(owner) or pid.value != host or (parent and k.WaitForSingleObject(parent, 0) == 0):
         root.destroy()
+        return
+    if u.GetPropW(owner, "SublimeMirage.Starting.v1"):
+        root.after(15, follow)
         return
     style = u.GetWindowLongW(owner, -16)
     if not u.IsWindowVisible(owner) or u.IsIconic(owner) or style & 0xC00000 or not style & 0x40000:

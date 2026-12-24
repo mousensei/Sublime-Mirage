@@ -33,6 +33,8 @@ subprocess.run(
         "queue",
         "--hidden-import",
         "ctypes.wintypes",
+        "--hidden-import",
+        "winreg",
         "--add-data",
         str(root / "preset/CompactFrameSupport/controls.pyw") + ";.",
         str(root / "mirage.py"),

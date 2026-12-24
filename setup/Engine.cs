@@ -171,7 +171,7 @@ namespace MirageSetup
                                     part[2]=="write" ? "正在安装主题和窗口助手" : "正在检查文件和配置");
                         }
                         if (line.StartsWith("Kept locally edited file:")) warnings.Add("手动改过的部分文件已保留。");
-                        if (line.StartsWith("Existing shortcut")) warnings.Add("快捷键已保留，切换标题栏可搜索 Toggle Title Bar。");
+                        if (line.StartsWith("Existing shortcut")) warnings.Add("已保留原有快捷键，冲突的命令请从命令面板运行。");
                         if (line.StartsWith("java missing")) warnings.Add("Java 补全需配置 JDK。");
                         if (line.StartsWith("node missing")) warnings.Add("部分补全功能需 Node.js。");
                     }

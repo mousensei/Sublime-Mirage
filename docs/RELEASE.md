@@ -40,5 +40,7 @@ Commit the source tree with README.md at its root. Exclude local profiles, sessi
 - `preset/CompactWindowFrame.py` — 窗口状态和菜单 / frame lifecycle and menu commands
 - `preset/CompactFrameSupport/` — Windows 助手与图片 / Windows helper and textures
 - `preset/BracketDepthColors.py` — 配对与着色 / matching and coloring
+- `preset/MirageRoundEnd.py`、`preset/MirageSavePrompt.py` — 圆角光标和保存提示 / rounded carets and save prompt
+- `preset/MirageLauncher.py`、`preset/CompactFrameSupport/launcher.py`、`MirageOpen.cs` — 可选的双击启动器 / opt-in file launcher, built locally with the editor’s own icons
 - `config/` — 快捷键和 LSP 预设 / keyboard and LSP templates
 - `tests/` — 临时目录中的回归测试 / tests using temporary directories

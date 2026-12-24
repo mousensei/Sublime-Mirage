@@ -35,6 +35,7 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 | --- | :---: | :---: |
 | Ayu Mirage, A File Icon and Simplified Chinese menus | ✓ | ✓ |
 | Compact controls, dark menus and colored brackets | ✓ | ✓ |
+| Rounded carets, multiple selections and dark save prompt | ✓ | ✓ |
 | Wrap at window width and ConvertToUTF8 | ✓ | Unchanged |
 | Java, Python, JS/TS, HTML, CSS and JSON completion | ✓ | Unchanged |
 | **Ctrl + Alt + L** to format the current file, with Ruff for Python | ✓ | Unchanged |
@@ -43,6 +44,9 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 **Choose Appearance to keep your current development setup.** Full mode changes global LSP preferences and disables capabilities such as rename, definition lookup and references on the listed servers. Servers may still analyze documents in the background. Java needs a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls). Some adapters may prompt for Node.js.
 
 ## Controls and limits
+
+- Full mode turns off automatic completion popups. Press **Alt + /** to request suggestions and **Esc** to dismiss them. Existing shortcuts take priority. Appearance leaves completion alone.
+- Rounded carets fade in and out at line ends and inside text, including multiple and reversed selections. Read-only views, overwrite mode and drawing failures use native carets. Set `mirage_round_end` or `mirage_save_prompt` to `false` in Preferences to disable either feature.
 
 - Press **Ctrl + Alt + L** to format the whole file. Setup preserves existing user bindings for this shortcut or command. You can also press **Ctrl + Shift + P** and run `LSP: Format File`. For supported languages, use `LSP: Format Selection` to format a selection.
 - Pyright provides Python completion. [LSP-ruff](https://packagecontrol.io/packages/LSP-ruff) downloads Ruff on first use for manual formatting only. Full mode disables Ruff linting, quick fixes and import sorting. Automatic formatting on save, paste and typing stays off.
@@ -59,13 +63,21 @@ The installer, folder picker and startup notices stay dark in light mode. Select
 
 With Ayu Mirage active, native title bars stay dark when you split the editor or turn off the compact frame. The preset also requests dark title bars for standard dialogs on Sublime's UI thread. It releases its overrides when you change themes or unload the plugin and suspends them in high contrast mode.
 
-Windows may still draw light content inside Open, Save As and confirmation dialogs. The preset leaves Windows personalization, the taskbar, elevation prompts and other apps alone.
+The standard **Save Changes?** prompt for a modified file gets a dark background and amber focus highlight. The original dialog handles input and saving. High contrast, unfamiliar layouts or rendering failures leave native controls visible. Open, Save As and other dialogs may still use light backgrounds. The preset leaves Windows personalization, the taskbar, elevation prompts and other apps alone.
+
+## Optional file launcher
+
+Press **Ctrl + Shift + P**, search for **Toggle File Launcher**, and confirm. Run the command again to disable it. Both profiles leave file associations alone by default.
+
+- Requires a standard Windows open command for the current installation of Sublime Text. Custom commands and other editors are left alone. The default app selection stays intact.
+- On opt-in, the Windows .NET Framework compiler builds a launcher locally using the editor’s full set of icon sizes. The tool records the original command under `MirageLauncher` in the data directory and sets a per-user open command. Disabling or uninstalling removes that override while preserving later changes.
+- On a cold start the launcher waits for the compact frame, falling back to the native window after about 2.6 seconds. Direct launches of the original executable and shortcuts bypass the launcher. Disable it before moving the editor or portable data folder.
 
 ## Restore or upgrade
 
 Exit Sublime, run **Sublime-Mirage-Setup.exe** again, select the same data directory and click **卸载并还原** (Uninstall and restore). This also works with v1.0.0 backups. Restore before switching profiles, then run setup again.
 
-To get manual formatting when upgrading from an older version, restore with the new installer, then run it again and choose **完整同款** (Full).
+To upgrade, restore with the new installer first, then run it again and select your preferred profile.
 
 Restoring the preset keeps the editor, shortcut and Package Control. Existing users can keep their setup. Automatic component installation is exclusive to the EXE. The alternate script ZIP requires an existing editor and Package Control.
 

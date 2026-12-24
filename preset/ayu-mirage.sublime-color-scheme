@@ -1,4 +1,10 @@
 {
+  "globals": {
+    "caret": "#CED0D6",
+    "block_caret": "#CED0D600",
+    "block_caret_border": "#CED0D600",
+    "block_caret_underline": "#CED0D600"
+  },
   "rules": [
     {
       "scope": "bracketdepth.level0",

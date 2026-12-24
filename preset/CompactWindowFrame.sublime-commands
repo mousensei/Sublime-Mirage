@@ -1,3 +1,4 @@
 [
-    { "caption": "窗口：切换标题栏 (Toggle Title Bar)", "command": "toggle_compact_window_frame" }
+    { "caption": "窗口：切换标题栏 (Toggle Title Bar)", "command": "toggle_compact_window_frame" },
+    { "caption": "Sublime Mirage：切换双击启动器 (Toggle File Launcher)", "command": "mirage_launcher" }
 ]
