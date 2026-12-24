@@ -1,8 +1,10 @@
 # Sublime Mirage
 
-**[Download for Windows x64 · Python included](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Windows-x64.zip)** · [Release notes and checksums](https://github.com/mousensei/Sublime-Mirage/releases/latest)
+**[⬇ Download the Windows One-Click Installer (recommended)](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Windows-x64.zip)** · [Release notes and checksums](https://github.com/mousensei/Sublime-Mirage/releases/latest)
 
-[简体中文](README.md) · Windows 11 x64 · Sublime Text 4 · [MIT](LICENSE)
+Windows 11 x64 · Sublime Text 4 · Automatic backup · One-click restore
+
+[简体中文](README.md) · [MIT](LICENSE)
 
 Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark context menus and depth-colored brackets. Windows controls stay in the tab row and the taskbar remains available.
 
@@ -13,7 +15,7 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 ## Installation
 
 1. Start [Sublime Text 4](https://www.sublimetext.com/download). Press **Ctrl + Shift + P** and run **Install Package Control** if needed. [Official instructions](https://packagecontrol.io/installation)
-2. Download **Sublime-Mirage-Windows-x64.zip** from the project's GitHub Releases and extract it. The Windows bundle includes a private runtime. No Python installation is required. **Code → Download ZIP** gives you the source edition.
+2. Download the [Windows One-Click Installer](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Windows-x64.zip) and extract the entire ZIP. **Code → Download ZIP** provides the source edition for developers.
 3. Optionally install [Maple Mono NF CN](https://github.com/subframe7536/maple-font/releases) before setup. Both profiles use size 16. Setup retains your current font family if Maple Mono NF CN is missing.
 4. Save your work and exit all Sublime Text windows. Double-click **install.cmd** and select **1** or **2**. Run as a regular user.
 5. Reopen Sublime and stay online while [Package Control](https://packagecontrol.io/docs/syncing) installs missing packages. The theme and icons activate as their resources become available. Restart once when installation finishes.
@@ -26,7 +28,7 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 | Java, Python, JS/TS, HTML, CSS and JSON completion | ✓ | Unchanged |
 | Hide LSP diagnostics, hover and parameter hints, disable automatic formatting | ✓ | Unchanged |
 
-**Choose 2 to keep your current development setup.** Full mode changes global LSP preferences and disables capabilities such as rename, definition lookup and references on the listed servers. Servers may still analyze documents in the background. Java needs a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls). Some adapters may prompt for Node.js. The bundled runtime is only for Mirage.
+**Choose 2 to keep your current development setup.** Full mode changes global LSP preferences and disables capabilities such as rename, definition lookup and references on the listed servers. Servers may still analyze documents in the background. Java needs a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls). Some adapters may prompt for Node.js.
 
 ## Controls and limits
 
@@ -47,7 +49,7 @@ Exit Sublime, run **uninstall.cmd** and press **Y**. Uninstall before upgrading 
 
 ## Source and tests
 
-Source users need x64 Python 3.10+ with Tk. Tested on Windows 11 with Sublime Text build 4215, Ayu 6.2.1 and Python 3.12. For portable installs, append `--data "D:\Sublime Text\Data"` pointing to the directory containing `Packages`. Exit the corresponding instance first.
+The Windows One-Click Installer includes a private Python runtime for the window helper. Source users need x64 Python 3.10+ with Tk. Tested on Windows 11 with Sublime Text build 4215, Ayu 6.2.1 and Python 3.12. For portable installs, append `--data "D:\Sublime Text\Data"` pointing to the directory containing `Packages`. Exit the corresponding instance first.
 
 ```powershell
 py -3 -I -B mirage.py appearance
