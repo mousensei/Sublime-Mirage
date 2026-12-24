@@ -46,6 +46,10 @@ def step(value, phase):
 
 def decode(raw):
     text = raw.decode("utf-8-sig")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass  # Sublime also accepts comments and trailing commas.
 
     def clean(m):
         v = m[0]
@@ -100,10 +104,11 @@ def atomic(path, data):
         path.unlink(missing_ok=True)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
-        f.write(data)
+    f = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    tmp = Path(f.name)
     try:
+        with f:
+            f.write(data)
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
@@ -173,32 +178,43 @@ def shortcut_taken(current, binding):
         if entry.get("command") == binding["command"]:
             return True
         keys = entry.get("keys")
-        if isinstance(keys, list) and keys and isinstance(keys[0], str):
-            if set(keys[0].lower().split("+")) == chord:
-                return True
+        if (
+            isinstance(keys, list)
+            and keys
+            and isinstance(keys[0], str)
+            and set(keys[0].lower().split("+")) == chord
+        ):
+            return True
     return False
 
 
 def prepare(root, mode):
     plan = {}
 
-    def add(name, data, managed=False):
-        path = target(root, name)
-        original = read(path)
-        if original == data:
-            return
-        if original is not None and not managed:
-            raise ValueError("Custom file already exists. Move it aside first: " + str(path))
-        plan[str(name)] = (original, data, managed)
+    def add(name, data, original=MISSING):
+        # Preserve the same snapshot that was used to compute a settings merge.
+        managed = original is not MISSING
+        if not managed:
+            path = target(root, name)
+            original = read(path)
+            if original is not None and original != data:
+                raise ValueError("Custom file already exists. Move it aside first: " + str(path))
+        if original != data:
+            plan[str(name)] = (original, data, managed)
 
     def settings(name, changes):
-        raw = read(root / USER / name)
+        raw = read(target(root, USER / name))
         current = decode(raw) if raw is not None else {}
         if not isinstance(current, dict):
             raise ValueError("Expected settings object: " + name)
+        if name == PC:
+            installed = current.get("installed_packages", [])
+            if not isinstance(installed, list):
+                raise ValueError("Invalid installed_packages")
+            changes = {"installed_packages": installed + [p for p in changes if p not in installed]}
         updated = merge(current, changes)
         if current != updated:
-            add(USER / name, dump(updated), True)
+            add(USER / name, dump(updated), raw)
 
     def config(name):
         return decode((BASE / "config" / name).read_bytes())
@@ -215,13 +231,14 @@ def prepare(root, mode):
             ".sublime-color-scheme",
         }:
             if f.name == "Tab Context.sublime-menu" and (root / USER / f.name).exists():
-                tabs = decode((root / USER / f.name).read_bytes())
+                raw = target(root, USER / f.name).read_bytes()
+                tabs = decode(raw)
                 if not isinstance(tabs, list):
                     raise ValueError("Invalid Tab Context menu")
                 if not any(
                     isinstance(item, dict) and item.get("command") == "compact_tab_popup" for item in tabs
                 ):
-                    add(USER / f.name, dump(tabs + decode(f.read_bytes())), True)
+                    add(USER / f.name, dump(tabs + decode(f.read_bytes())), raw)
             else:
                 add(USER / f.relative_to(BASE / "preset"), f.read_bytes())
     if FROZEN:
@@ -248,7 +265,7 @@ def prepare(root, mode):
             else:
                 add(Path("MirageRuntime/MirageStart.exe"), payload)
                 print("@starter", hashlib.sha256(payload).hexdigest())
-    keymap = read(root / USER / KEYS)
+    keymap = read(target(root, USER / KEYS))
     current = decode(keymap) if keymap is not None else []
     if not isinstance(current, list):
         raise ValueError("Bad keymap")
@@ -264,13 +281,8 @@ def prepare(root, mode):
         else:
             updated.append(binding)
     if updated != current:
-        add(USER / KEYS, dump(updated), True)
-    pc = read(root / USER / PC)
-    installed = decode(pc).get("installed_packages", []) if pc is not None else []
-    if not isinstance(installed, list):
-        raise ValueError("Invalid installed_packages")
-    packages = COMMON + (FULL if mode == "full" else [])
-    settings(PC, {"installed_packages": installed + [p for p in packages if p not in installed]})
+        add(USER / KEYS, dump(updated), keymap)
+    settings(PC, COMMON + (FULL if mode == "full" else []))
     settings("LocalizedMenu.sublime-settings", {"locale": "zh_CN"})
     settings("MirageWindow.sublime-settings", {"status_bar": False, "minimap": False})
     prefs = {
@@ -304,12 +316,15 @@ def prepare(root, mode):
         prefs.update(auto_complete=False, auto_complete_delay=300, auto_complete_include_snippets=True,
                      auto_complete_include_snippets_when_typing=False, auto_complete_commit_on_tab=True)
         settings("LSP.sublime-settings", config("lsp.json"))
+        capabilities = config("capabilities.json")
         for pkg in FULL:
             if not pkg.startswith("LSP-"):
                 continue
-            options = config("capabilities.json")
+            options = capabilities
             if pkg == "LSP-json":
-                options["disabled_capabilities"]["completionProvider"] = {"triggerCharacters": True}
+                options = merge(options, {
+                    "disabled_capabilities": {"completionProvider": {"triggerCharacters": True}}
+                })
             elif pkg == "LSP-ruff":
                 options = merge(options, config("ruff.json"))
             settings(pkg + ".sublime-settings", options)
@@ -348,36 +363,40 @@ def install(root, mode):
     step(38, "backup")
     entries = {}
     # Publish the restore point only after every original has been backed up.
-    staged = Path(tempfile.mkdtemp(prefix=STATE + "-pending-", dir=root))
-    for name, (old, new, managed) in plan.items():
-        if old is not None:
-            atomic(staged / "before" / name, old)
-        entries[name] = {
-            "after": hashlib.sha256(new).hexdigest(),
-            "managed": managed,
-            "existed": old is not None,
-        }
-        if managed:
-            atomic(staged / "applied" / name, new)
-    atomic(staged / "manifest.json", dump(entries))
-    staged.rename(backup)
+    with tempfile.TemporaryDirectory(prefix=STATE + "-pending-", dir=root) as tmp:
+        staged = Path(tmp)
+        for name, (old, new, managed) in plan.items():
+            if old is not None:
+                atomic(staged / "before" / name, old)
+            entries[name] = {
+                "after": hashlib.sha256(new).hexdigest(),
+                "managed": managed,
+                "existed": old is not None,
+            }
+            if managed:
+                atomic(staged / "applied" / name, new)
+        atomic(staged / "manifest.json", dump(entries))
+        staged.rename(backup)
+    written = set()
     try:
         step(44, "write")
-        for i, (name, (old, new, managed)) in enumerate(plan.items(), 1):
+        for i, (name, (old, new, _)) in enumerate(plan.items(), 1):
             path = target(root, name)
             if read(path) != old:
                 raise ValueError("Changed during installation: " + name)
             atomic(path, new)
+            written.add(name)
             if i % 16 == 0 or i == len(plan):
                 step(44 + 54 * i // len(plan), "write")
     except BaseException:
-        uninstall(root, rollback=True)
+        uninstall(root, written=written)
         raise
     print("Installed", mode, "| Backup:", backup)
     print("Open Sublime and let Package Control finish. Restart once after packages install.")
 
 
-def uninstall(root, rollback=False):
+def uninstall(root, *, written=None):
+    rollback = written is not None
     if not rollback:
         step(31, "restore")
     backup = root / STATE
@@ -389,6 +408,8 @@ def uninstall(root, rollback=False):
     entries = decode(manifest.read_bytes())
     changes = {}
     for name, entry in entries.items():
+        if rollback and name not in written:
+            continue
         path = target(root, name)
         actual = read(path)
         if actual is None:

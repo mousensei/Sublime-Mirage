@@ -142,28 +142,38 @@ def enable(root, editor):
         or old.casefold() not in expected
     ):
         raise ValueError("需要当前 Sublime Text 的标准文件打开命令。已有自定义命令将保留。")
-    folder.mkdir()
+    folder.mkdir(exist_ok=True)
     exe = folder / "MirageOpen.exe"
     state = folder / "state.json"
+    created = []
     try:
-        build(editor, exe)
+        # Publish without replacing a user file or a concurrent launcher's state.
+        if os.path.lexists(exe) or os.path.lexists(state):
+            raise FileExistsError("启动器文件已存在，请先检查或移走冲突文件：" + str(folder))
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            staged = Path(tmp) / exe.name
+            build(editor, staged)
+            staged.rename(exe)  # Windows rename fails if the destination exists.
+            created.append(exe)
         record = {
             "before": old,
             "user_override": user_command is not None,
             "command": command(exe),
             "sha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
         }
-        state.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+        with state.open("x", encoding="utf-8") as stream:
+            created.append(state)
+            json.dump(record, stream, ensure_ascii=False)
         if current() != user_command or original() != old:
             raise ValueError("File association changed")
         with winreg.CreateKey(USER, APP + OPEN) as key:
             winreg.SetValueEx(key, "", 0, winreg.REG_SZ, command(exe))
     except Exception:
         if current() != command(exe):
-            for item in (exe, state):
-                if item.is_file():
-                    item.unlink()
-            folder.rmdir()
+            for item in reversed(created):
+                item.unlink(missing_ok=True)
+            if not any(folder.iterdir()):
+                folder.rmdir()
         raise
     notify()
 

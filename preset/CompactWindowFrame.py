@@ -152,7 +152,8 @@ class FrameColors:
         self.stopping = False
 
     def track(self, windows):
-        owners = tuple((w.hwnd(), window_pid(w.hwnd())) for w in windows if isinstance(w.hwnd(), int))
+        handles = (w.hwnd() for w in windows)
+        owners = tuple((hwnd, window_pid(hwnd)) for hwnd in handles if isinstance(hwnd, int))
         if owners == self.owners or self.stopping:
             return
         self.owners = owners
@@ -199,8 +200,6 @@ class FrameColors:
 
 
 colors = FrameColors()
-
-
 
 helpers = {}
 desired = {}
@@ -304,14 +303,17 @@ def menu_label(entry):
 def menu_source(resource="Main.sublime-menu"):
     # Merge contribution points in package order, including localized overrides.
     def merge(dest, entries):
+        by_id = {item["id"]: item for item in dest if item.get("id")}
         for entry in entries:
             if entry.get("platform") not in (None, "Windows", "!OSX", "!Linux"):
                 continue
             ident = entry.get("id")
-            old = next((x for x in dest if ident and x.get("id") == ident), None)
+            old = by_id.get(ident)
             if old is None:
                 old = {}
                 dest.append(old)
+                if ident:
+                    by_id[ident] = old
             old.update({k: v for k, v in entry.items() if k != "children"})
             if "children" in entry:
                 merge(old.setdefault("children", []), entry["children"])
@@ -342,8 +344,9 @@ def popup_tree(window):
 
     def dynamic(name):
         if name == "$file_types":
+            current = view.syntax() if view else None
             return [
-                leaf(s.name, "set_file_type", {"syntax": s.path}, view and view.syntax() == s)
+                leaf(s.name, "set_file_type", {"syntax": s.path}, current == s)
                 for s in sorted(sublime.list_syntaxes(), key=lambda s: s.name.casefold())
                 if not s.hidden
             ]
@@ -400,7 +403,7 @@ def popup_tree(window):
                 caption = builds[index].get("name", "")
             elif name in ("toggle_setting", "set_setting") and view and "setting" in args:
                 checked = view.settings().get(args["setting"]) == args.get("value", True)
-            elif name == "toggle_menu" or name == "toggle_tabs":
+            elif name in ("toggle_menu", "toggle_tabs"):
                 # The tab strip is the window frame in compact mode.
                 continue
             elif name == "lsp_fold":
@@ -411,11 +414,14 @@ def popup_tree(window):
                 continue
             if "children" in entry:
                 children = build(entry["children"])
-                if children:
-                    rows.append([caption, children, False])
+                if not children:
+                    continue
+                rows.append([caption, children, False])
             elif name:
                 rows.append(leaf(caption, name, args, checked))
-            if rows and rows[-1] and entry.get("mnemonic"):
+            else:
+                continue
+            if entry.get("mnemonic"):
                 key = entry["mnemonic"]
                 rows[-1][0] = rows[-1][0].replace("(" + key + ")", "(&" + key + ")")
         if rows and not rows[-1]:
@@ -592,7 +598,7 @@ class CompactTabPopupCommand(sublime_plugin.WindowCommand):
                 return
             if group >= w.num_groups() or snapshot != tab_snapshot(w, group):
                 return
-            send_popup(w, proc, rows, commands, anchor, tabs=snapshot)
+            send_popup(proc, rows, commands, anchor, tabs=snapshot)
 
         # Post, never send synchronously while the editor is building the popup.
         if api.PostMessageW(hwnd, 0x001F, 0, 0):
@@ -603,7 +609,7 @@ class CompactTabPopupCommand(sublime_plugin.WindowCommand):
         pass
 
 
-def send_popup(window, process, tree, commands, position=None, view=None, tabs=None):
+def send_popup(process, tree, commands, position=None, view=None, tabs=None):
     token = getattr(process, "menu_token", 0) + 1
     process.menu_token = token
     process.menu_actions = commands
@@ -634,7 +640,7 @@ class CompactEditorContextCommand(sublime_plugin.TextCommand):
             return
         try:
             tree, commands = context_tree(w, view, location)
-            send_popup(w, proc, tree, commands, [location["x"], location["y"]], view)
+            send_popup(proc, tree, commands, [location["x"], location["y"]], view)
         except Exception:
             logger.exception("Sublime Mirage is falling back to the native context menu")
             view.run_command("context_menu", {"event": location, "compact_native": True})
@@ -650,7 +656,7 @@ def offer_menu(window, process):
         logger.exception("Sublime Mirage is falling back to the command palette")
         tree = [["命令面板…", 1, False]]
         commands = {1: ("show_overlay", {"overlay": "command_palette"})}
-    send_popup(window, process, tree, commands)
+    send_popup(process, tree, commands)
 
 
 def handle(window, process, event):

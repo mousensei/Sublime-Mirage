@@ -114,7 +114,8 @@ internal static class BootstrapChecks
         Assert(!profile.Installed && profile.Need==Requirement.Ready && profile.Root==Path.GetDirectoryName(Path.GetDirectoryName(pc)),"reuse after restore");
 
         string other=Directory.CreateDirectory(Path.Combine(temp,"existing")).FullName;
-        var existing=new Profile{Root=other,IsRunning=()=>false,PortableDir=Path.Combine(temp,"should-not-exist")};
+        var existing=new Profile{Root=other,IsRunning=()=>false,Programs=profile.Programs,
+            PortableDir=Path.Combine(temp,"should-not-exist")};
         existing.Evaluate(22621,false,true);
         Assert(existing.Need==Requirement.Packages,"editor exists");
         Bootstrap.Install(existing,"full",(n,t)=>{});

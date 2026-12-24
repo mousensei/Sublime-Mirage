@@ -127,7 +127,7 @@ class Canvas:
                 )
         src = C.addressof(pixels)
         if stride == width:
-            for x, y in local:
+            for _, y in local:
                 C.memmove(buf.value + 4 * y * stride, src, 4 * width * height)
         else:
             for x, y in local:
@@ -253,6 +253,7 @@ class Surface(threading.Thread):
 
 
 worker = None
+loaded = False
 tracked = None
 stamp = None
 started = 0.0
@@ -313,8 +314,8 @@ def caret_anchors(view, ends, line):
 
 
 def update(view, activity=False):
-    global tracked, stamp, started
-    if not worker or not worker.ready or not view or not view.is_valid():
+    global tracked, stamp, started, worker
+    if not loaded or not view or not view.is_valid():
         detach()
         return
     w = view.window()
@@ -325,17 +326,27 @@ def update(view, activity=False):
     if tracked and view != tracked:
         detach()
     settings = view.settings()
+    if not settings.get("mirage_round_end", True):
+        if worker:
+            stop_worker()
+        return
     sel = view.sel()
     if (
         not sel
         or view.overwrite_status()
         or view.is_read_only()
         or settings.get("is_widget")
-        or not settings.get("mirage_round_end", True)
         or (settings.get("block_caret") and not settings.get(MARK))
         or view.style().get("block_caret", "").lower() != "#ced0d600"
     ):
         detach()
+        return
+    if not worker:
+        worker = Surface()
+        worker.start()
+        watch(worker)
+        return
+    if not worker.ready:
         return
     tracked = view
     ends = tuple(visible_ends(view, sel))
@@ -371,7 +382,8 @@ def watch(instance):
             detach()
         else:
             restore(tracked)
-    sublime.set_timeout(lambda: watch(instance), 45 if worker.target else 180)
+    if instance is worker:
+        sublime.set_timeout(lambda: watch(instance), 45 if instance.target else 180)
 
 
 class MirageRoundEndListener(sublime_plugin.EventListener):
@@ -398,23 +410,34 @@ class MirageRoundEndListener(sublime_plugin.EventListener):
 
 
 def plugin_loaded():
-    global worker
+    global loaded
+    loaded = True
     for w in sublime.windows():
         for v in w.views():
             restore(v)
-    worker = Surface()
-    worker.start()
-    watch(worker)
+    sublime.load_settings("Preferences.sublime-settings").add_on_change("mirage_round_end", refresh)
+    refresh()
+
+
+def refresh():
+    if loaded:
+        window = sublime.active_window()
+        update(window.active_view() if window else None)
 
 
 def refresh_active(instance):
     if instance is worker and instance.ready:
-        w = sublime.active_window()
-        if w:
-            update(w.active_view())
+        refresh()
 
 
 def plugin_unloaded():
+    global loaded
+    loaded = False
+    sublime.load_settings("Preferences.sublime-settings").clear_on_change("mirage_round_end")
+    stop_worker()
+
+
+def stop_worker():
     global worker
     detach()
     if worker:

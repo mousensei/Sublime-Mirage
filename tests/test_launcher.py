@@ -111,3 +111,25 @@ class Launcher(unittest.TestCase):
             launcher.enable(self.root, self.editor)
         self.assertIsNone(launcher.current())
         self.assertFalse((self.root / "MirageLauncher").exists())
+
+    def test_reenable_with_unrelated_files(self):
+        launcher.enable(self.root, self.editor)
+        note = self.root / "MirageLauncher/keep.txt"
+        note.write_bytes(b"mine")
+        launcher.disable(self.root)
+        launcher.enable(self.root, self.editor)
+        launcher.disable(self.root)
+        self.assertEqual(note.read_bytes(), b"mine")
+        self.assertIsNone(launcher.current())
+
+    def test_never_overwrite_existing_launcher_files(self):
+        folder = self.root / "MirageLauncher"
+        folder.mkdir()
+        for name in ("MirageOpen.exe", "state.json"):
+            path = folder / name
+            path.write_bytes(b"custom")
+            with self.assertRaises(FileExistsError):
+                launcher.enable(self.root, self.editor)
+            self.assertEqual(path.read_bytes(), b"custom")
+            self.assertIsNone(launcher.current())
+            path.unlink()

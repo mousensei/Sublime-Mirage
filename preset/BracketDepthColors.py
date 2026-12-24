@@ -5,7 +5,8 @@ import re
 import sublime
 import sublime_plugin
 
-SYMBOLS = re.compile(r"[(){}\[\]]")
+DELIMITERS = "()[]{}"
+SYMBOLS = re.compile("[" + re.escape(DELIMITERS) + "]")
 PARTNER = {")": "(", "]": "[", "}": "{"}
 SCOPES = tuple("bracketdepth.level%d" % n for n in range(6))
 FLAGS = sublime.DRAW_NO_OUTLINE | sublime.HIDE_ON_MINIMAP | sublime.NO_UNDO
@@ -26,35 +27,59 @@ MAX_SIZE = 4 * 1024 * 1024
 MAX_MARKS = 50000
 
 
+def sparse_positions(source):
+    # str.find skips long runs of ordinary text without a second regex scan.
+    positions = []
+    for ch in DELIMITERS:
+        pos = source.find(ch)
+        while pos >= 0:
+            positions.append(pos)
+            pos = source.find(ch, pos + 1)
+    positions.sort()
+    return positions
+
+
 def pairs(source, skip, cancelled):
     """Only properly nested pairs, depth counted per delimiter family."""
+    if cancelled():
+        return None
+    positions = (match.start() for match in SYMBOLS.finditer(source))
+    if len(source) > MAX_MARKS:
+        # Reject oversized input before making thousands of scope queries.
+        count = sum(source.count(ch) for ch in DELIMITERS)
+        if not count or count > MAX_MARKS:
+            return []
+        # At most one stored position per KiB of ASCII input on the sparse path.
+        if count * 1024 < len(source):
+            positions = sparse_positions(source)
     stack = []
     depth = dict.fromkeys(PARTNER.values(), 0)
     marks = []
-    for i, match in enumerate(SYMBOLS.finditer(source)):
-        if i % 256 == 0 and cancelled():
+    crossed = False
+    for i, pos in enumerate(positions):
+        if i % 256 == 255 and cancelled():
             return None
-        if i >= MAX_MARKS:
-            return []
-        pos = match.start()
         if skip(pos):
             continue
-        ch = match.group()
+        ch = source[pos]
         if ch in depth:
-            stack.append((ch, len(marks)))
+            stack.append((ch, pos, len(marks)))
             depth[ch] += 1
-            marks.append((pos, None))
+            marks.append(None)
         elif stack and stack[-1][0] == PARTNER[ch]:
-            left, index = stack.pop()
+            left, start, index = stack.pop()
             depth[left] -= 1
             level = depth[left] % len(SCOPES)
-            marks[index] = (marks[index][0], level)
+            marks[index] = (start, level)
             marks.append((pos, level))
         elif stack:
             # A crossing pair such as ([)] must never count as two matches.
             stack.clear()
+            crossed = True
             depth = dict.fromkeys(depth, 0)
-    return [(pos, level) for pos, level in marks if level is not None]
+    if stack or crossed:
+        return [mark for mark in marks if mark is not None]
+    return marks
 
 
 def version(view):

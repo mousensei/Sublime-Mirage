@@ -2,6 +2,7 @@
 
 import ctypes as c
 import os
+import re
 import sys
 import time
 from ctypes import wintypes as t
@@ -33,6 +34,7 @@ root.attributes("-alpha", 0.004)
 bar = root
 root.update_idletasks()
 u.GetParent.restype = t.HWND
+u.MonitorFromWindow.restype = t.HANDLE
 hw = t.HWND(u.GetParent(t.HWND(root.winfo_id())))
 u.SetWindowLongPtrW.argtypes = [t.HWND, c.c_int, c.c_ssize_t]
 u.SetWindowLongPtrW.restype = c.c_ssize_t
@@ -70,6 +72,20 @@ g.DeleteObject.argtypes = [t.HANDLE]
 g.DeleteDC.argtypes = [t.HDC]
 
 
+def drag_ranges(row, width, scale):
+    # Normalize the unused alpha byte so a match can only start at a pixel boundary.
+    row[3::4] = bytes(width)
+    zones = []
+    for match in re.finditer(rb"(?:\x32\x26\x20\x00)+", row):
+        a, b = match.start() // 4, match.end() // 4
+        # Exclude the native tab arrows, tab list, split handles and window buttons.
+        lo = max(a + round(2 * scale), round(112 * scale))
+        hi = b - round((112 if b == width else 132) * scale)
+        if hi - lo >= round(6 * scale):
+            zones.append((lo, hi))
+    return zones
+
+
 def gaps():
     if width < 230 * scale:
         return []
@@ -88,27 +104,8 @@ def gaps():
         if not g.BitBlt(tmp, 0, 0, width, 1, dc, 0, 0, 0x00CC0020):
             return []
         g.GdiFlush()
-        row = (c.c_uint32 * width).from_address(data.value)
-        spans = []
-        left = None
-        for pos in range(0, width):
-            if (row[pos] & 0xFFFFFF) == 0x202632:
-                if left is None:
-                    left = pos
-            elif left is not None:
-                spans.append((left, pos))
-                left = None
-        if left is not None:
-            spans.append((left, width))
-        # Leave the native tab arrows, tab list, split handles and window buttons alone.
-        zones = []
-        for a, b in spans:
-            lo = max(a + round(2 * scale), round(112 * scale))
-            hi = b - round((112 if b == width else 132) * scale)
-            if hi - lo >= round(6 * scale):
-                zones.append((lo, hi))
-
-        return zones
+        row = bytearray((c.c_ubyte * (4 * width)).from_address(data.value))
+        return drag_ranges(row, width, scale)
     finally:
         if prev:
             g.SelectObject(tmp, prev)
@@ -149,10 +146,10 @@ def valid_frame():
     return rc.right == width and last[0] == p.x + rc.right and last[1] == p.y
 
 
-def show_highlight():
+def show_highlight(frame_checked=False):
     global highlight_state
     idx = hot if hot in (1, 2, 3, 4) else (3 if zoom else 0)
-    if not idx or not shown or sizing or moving or not valid_frame():
+    if not idx or not shown or sizing or moving or (not frame_checked and not valid_frame()):
         if highlight_state:
             u.ShowWindow(hover_hw, 0)
         highlight_state = None
@@ -241,7 +238,7 @@ def press(ev):
             return
     if start != 0:
         return
-    if ev.y >= pad and not any(a <= ev.x < b for a, b in gaps()):
+    if not any(a <= ev.x < b for a, b in gaps()):
         start = None
         return
     bounds = t.RECT()
@@ -339,10 +336,10 @@ def dismiss(focus=False):
 def workarea():
     box = (c.c_long * 10)()
     box[0] = 40
-    u.MonitorFromWindow.restype = t.HANDLE
     handle = t.HANDLE(u.MonitorFromWindow(owner, 2))
-    u.GetMonitorInfoW(handle, c.byref(box))
-    return box[5:9]
+    if u.GetMonitorInfoW(handle, c.byref(box)):
+        return box[5:9]
+    return None
 
 
 def rounded(cv, x, y, r, b, k, fill):
@@ -382,6 +379,21 @@ def label(text):
     return text.replace("(&", "(").replace("&&", "&")
 
 
+def fit_label(text, measure, limit):
+    if measure(text) <= limit:
+        return text
+    # Keep the drive prefix and as much of the filename as fits.
+    prefix = text[:3] + "…"
+    lo, hi = 4, max(4, len(text) - 2)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if measure(prefix + text[mid:]) > limit:
+            lo = mid + 1
+        else:
+            hi = mid
+    return prefix + text[lo:]
+
+
 class Menu:
     def __init__(self, items, x, y):
         self.depth = len(stack)
@@ -390,7 +402,8 @@ class Menu:
         self.offset = 0
         self.base = px(6)
         self.font = tkfont.Font(family="Microsoft YaHei UI", size=-px(14))
-        l, t0, r, b = workarea()
+        l, t0, r, b = workarea() or (0, 0, root.winfo_screenwidth(), root.winfo_screenheight())
+        self.labels = {}
         self.positions = []
         used = 0
         widest = px(106)
@@ -458,15 +471,14 @@ class Menu:
             if self.idx == i:
                 rounded(cv, px(5), a + px(1), self.w - px(5), b - px(1), px(5), "#313a4c")
             col = accent if self.idx == i else "#cccac2"
-            text, _, hint = label(text).partition("\t")
+            if i not in self.labels:
+                text, _, hint = label(text).partition("\t")
+                self.labels[i] = (fit_label(text, self.font.measure, self.w - px(60)), hint)
+            text, hint = self.labels[i]
             if hint:
                 cv.create_text(
                     self.w - px(17), mid, text=hint, font=self.font, fill="#98a6bd", anchor="e"
                 )
-            if self.font.measure(text) > self.w - px(60):
-                while len(text) > 6 and self.font.measure(text[:3] + "…" + text[4:]) > self.w - px(60):
-                    text = text[:3] + text[4:]
-                text = text[:3] + "…" + text[4:]
             cv.create_text(px(25), mid, text=text, font=self.font, fill=col, anchor="w")
             if checked:
                 cv.create_line(
@@ -607,17 +619,17 @@ def popup():
     else:
         pos = t.POINT(px(location[0]), px(location[1]))
         u.ClientToScreen(owner, c.byref(pos))
-    Menu(data, pos.x, pos.y)
-    root.after(150, watch_menu)
+    menu = Menu(data, pos.x, pos.y)
+    root.after(150, lambda: watch_menu(menu))
 
 
-def watch_menu():
-    if not stack:
+def watch_menu(menu):
+    if not stack or stack[0] is not menu:
         return
     if not any(u.GetForegroundWindow() == m.handle.value for m in stack) or u.IsIconic(owner):
         dismiss()
     else:
-        root.after(45, watch_menu)
+        root.after(45, lambda: watch_menu(menu))
 
 
 def action(n):
@@ -936,12 +948,9 @@ def follow():
         root.after(1, follow)
         return
     if maximized and 0 <= edge < 100:
-        monitor = (c.c_long * 10)()
-        monitor[0] = 40
-        u.MonitorFromWindow.restype = t.HANDLE
-        handle = t.HANDLE(u.MonitorFromWindow(owner, 2))
-        if u.GetMonitorInfoW(handle, c.byref(monitor)):
-            x, y, r, b = monitor[5:9]
+        area = workarea()
+        if area:
+            x, y, r, b = area
             if (
                 outer.bottom > b + edge + 1
                 or outer.top < y - edge - 1
@@ -949,7 +958,8 @@ def follow():
                 or outer.left < x - edge - 1
             ):
                 u.SetWindowPos(owner, 0, x - edge, y - edge, r - x + 2 * edge, b - y + 2 * edge, 0x0014)
-    geo = (pt.x, pt.y, rect.right, edge, factor, maximized, bool(u.GetMenu(owner)))
+    has_menu = bool(u.GetMenu(owner))
+    geo = (pt.x, pt.y, rect.right, edge, factor, maximized, has_menu)
     if geo != last or not shown:
         hot = -1
         start = None
@@ -958,7 +968,7 @@ def follow():
         scale = factor
         zoom = maximized
         width = rect.right
-        pad = 0 if maximized or u.GetMenu(owner) else max(0, min(32, edge - 1))
+        pad = 0 if maximized or has_menu else max(0, min(32, edge - 1))
         height = round(36 * scale) + pad
         left = pt.x - width
         top = pt.y - pad
@@ -981,7 +991,7 @@ def follow():
         last = geo
     place_edges(pt.x - width, pt.y, width, rect.bottom)
     if zoom or highlight_state:
-        show_highlight()
+        show_highlight(frame_checked=True)
     if not answers.empty():
         popup()
     foreground = u.GetForegroundWindow() in (target, hw.value)

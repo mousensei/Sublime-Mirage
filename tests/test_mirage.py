@@ -27,6 +27,42 @@ with patch.dict(
 ):
     b = module(ROOT / "preset/BracketDepthColors.py")
     frame = module(ROOT / "preset/CompactWindowFrame.py")
+    if sys.platform == "win32":
+        caret = module(ROOT / "preset/MirageRoundEnd.py")
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
+class Caret(unittest.TestCase):
+    def test_disabled_caret_stops_worker_and_pending_watch(self):
+        prefs = {"mirage_round_end": False}
+        view = MagicMock()
+        win = view.window.return_value
+        win.active_view.return_value = view
+        view.settings.return_value = prefs
+        view.style.return_value = {"block_caret": "#ced0d600"}
+        view.element.return_value = None
+        view.overwrite_status.return_value = view.is_read_only.return_value = False
+        with patch.object(caret, "sublime") as api, patch.object(caret, "Surface") as surface:
+            api.active_window.return_value = win
+            surface.return_value.ready = False
+            try:
+                caret.plugin_loaded()
+                surface.assert_not_called()
+                api.set_timeout.assert_not_called()
+                refresh = api.load_settings.return_value.add_on_change.call_args.args[1]
+                prefs["mirage_round_end"] = True
+                refresh()
+                surface.return_value.start.assert_called_once()
+                check = api.set_timeout.call_args.args[0]
+                prefs["mirage_round_end"] = False
+                refresh()
+                self.assertIsNone(caret.worker)
+                self.assertTrue(surface.return_value.done)
+                api.set_timeout.reset_mock()
+                check()
+                api.set_timeout.assert_not_called()
+            finally:
+                caret.plugin_unloaded()
 
 
 class Pairs(unittest.TestCase):
@@ -45,6 +81,17 @@ class Pairs(unittest.TestCase):
     def test_bounded(self):
         self.assertEqual(self.colors("()" * 26000), [])
         self.assertIsNone(b.pairs("()" * 300, lambda _: False, lambda: True))
+
+    def test_limit_includes_skipped_candidates(self):
+        with patch.object(b, "MAX_MARKS", 4):
+            self.assertEqual(self.colors("([])"), [(0, 0), (1, 0), (2, 0), (3, 0)])
+            self.assertEqual(self.colors("中([])]", self.fail), [])
+            self.assertIsNone(b.pairs("()" * 9, self.fail, lambda: True))
+
+    def test_sparse_unicode_positions(self):
+        src = "中" * 60000 + "[🌲({})]"
+        self.assertEqual(self.colors(src), [(60000 + i, 0) for i in (0, 2, 3, 4, 5, 6)])
+        self.assertEqual(self.colors("a" * 60000), [])
 
 
 class Install(unittest.TestCase):
@@ -219,6 +266,51 @@ class Install(unittest.TestCase):
             m.install(self.root, "full")
         self.assertEqual(sorted(p.name for p in self.user.iterdir()), [m.PC, m.PREFS])
 
+    def test_rollback_ignores_unwritten_concurrent_changes(self):
+        real = m.atomic
+        external = b'{"font_size":16, "custom":true}'
+
+        def change_during_install(path, data):
+            if path == self.pc:
+                self.prefs.write_bytes(external)
+            real(path, data)
+
+        before = self.pc.read_bytes()
+        with patch.object(m, "atomic", side_effect=change_during_install):
+            with self.assertRaisesRegex(ValueError, "Changed during installation"):
+                m.install(self.root, "full")
+        self.assertEqual(self.prefs.read_bytes(), external)
+        self.assertEqual(self.pc.read_bytes(), before)
+        self.assertFalse((self.root / m.STATE).exists())
+
+    def test_backup_failure_leaves_no_partial_backup(self):
+        with patch.object(m, "atomic", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            m.install(self.root, "full")
+        self.assertFalse(list(self.root.glob(m.STATE + "*")))
+        self.assertEqual(self.prefs.read_bytes(), self.orig)
+
+    def test_invalid_package_control_has_clear_error(self):
+        self.pc.write_bytes(b"[]")
+        with self.assertRaisesRegex(ValueError, "Package Control"):
+            m.install(self.root, "full")
+
+    def test_settings_plan_uses_single_snapshot(self):
+        real = m.read
+        reads = []
+
+        def count(path):
+            reads.append(path)
+            return real(path)
+
+        with patch.object(m, "read", side_effect=count):
+            plan = m.prepare(self.root, "full")
+        self.assertEqual(reads.count(self.pc), 1)
+        self.assertEqual(reads.count(self.prefs), 1)
+        self.assertEqual(plan[str(m.USER / m.PREFS)][0], self.orig)
+        for lang in ("json", "typescript"):
+            data = plan[str(m.USER / ("LSP-" + lang + ".sublime-settings"))][1]
+            self.assertEqual("completionProvider" in m.decode(data)["disabled_capabilities"], lang == "json")
+
     def test_delayed_packages_and_custom_tab_menu(self):
         tab = self.user / "Tab Context.sublime-menu"
         tab.write_bytes(b'[{"command":"mine"}]')
@@ -245,6 +337,38 @@ class Install(unittest.TestCase):
 
 
 class Frame(unittest.TestCase):
+    def test_menu_order_and_localized_children(self):
+        first = {"id": "file", "children": [{"id": "a", "caption": "Open"}, {"command": "save"}]}
+        second = {"id": "file", "children": [{"id": "a", "caption": "打开"}, {"command": "save"}]}
+        with patch.object(frame, "sublime") as api:
+            api.find_resources.return_value = ["base", "override"]
+            api.decode_value.side_effect = [[first, {"caption": "-"}], [second, {"platform": "Linux"}]]
+            menu = frame.menu_source()
+        self.assertEqual(menu, [
+            {"id": "file", "children": [{"id": "a", "caption": "打开"}, {"command": "save"}, {"command": "save"}]},
+            {"caption": "-"},
+        ])
+
+    def test_empty_submenu_does_not_edit_previous_mnemonic(self):
+        entries = [{"caption": "第一项(A)", "command": "first"},
+                   {"caption": "空菜单", "mnemonic": "A", "children": []}]
+        with patch.object(frame, "menu_source", return_value=entries):
+            rows, _ = frame.popup_tree(MagicMock())
+        self.assertEqual(rows[0][0], "第一项(A)")
+
+    def test_file_types_read_active_syntax_once(self):
+        window = MagicMock()
+        syntax = SimpleNamespace(name="C", path="C.sublime-syntax", hidden=False)
+        window.active_view.return_value.syntax.return_value = syntax
+        with (
+            patch.object(frame, "sublime") as api,
+            patch.object(frame, "menu_source", return_value=[{"command": "$file_types"}]),
+        ):
+            api.list_syntaxes.return_value = [syntax, SimpleNamespace(name="B", path="b", hidden=False)]
+            rows, _ = frame.popup_tree(window)
+        self.assertEqual([r[2] for r in rows], [False, True])
+        window.active_view.return_value.syntax.assert_called_once_with()
+
     def test_last_tab_in_folder_window(self):
         listener = frame.CompactWindowFrameEvents()
         view = MagicMock()
