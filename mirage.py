@@ -1,0 +1,405 @@
+"""Sublime Mirage installer. Standard library only. Run with Python 3.10+ on Windows."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+FROZEN = getattr(sys, "frozen", False)
+BASE = Path(sys.executable).resolve().parent.parent if FROZEN else Path(__file__).resolve().parent
+USER = Path("Packages/User")
+KEYS = "Default (Windows).sublime-keymap"
+PC = "Package Control.sublime-settings"
+PREFS = "Preferences.sublime-settings"
+COMMON = ["ayu", "A File Icon", "LocalizedMenu"]
+FULL = [
+    "ConvertToUTF8",
+    "LSP",
+    "LSP-css",
+    "LSP-html",
+    "LSP-jdtls",
+    "LSP-json",
+    "LSP-pyright",
+    "LSP-typescript",
+]
+MISSING = object()
+# Match quoted strings first, so paths, escaped quotes and URLs remain intact.
+TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|//[^\r\n]*|/\*.*?\*/|,(?=\s*[}\]])', re.S)
+STATE = "Sublime-Mirage-Backup"
+
+
+def decode(raw):
+    text = raw.decode("utf-8-sig")
+
+    def clean(m):
+        v = m[0]
+        return v if v.startswith('"') else " "
+
+    # Remove comments before testing for trailing commas.
+    return json.loads(TOKEN.sub(clean, TOKEN.sub(clean, text)))
+
+
+def dump(obj):
+    return (json.dumps(obj, indent=4, ensure_ascii=False) + "\n").encode("utf8")
+
+
+def merge(old, new):
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return new
+    result = old.copy()
+    for key, value in new.items():
+        result[key] = merge(old.get(key), value)
+    return result
+
+
+def revert(old, applied, current):
+    """Undo just our values. A subsequent user edit wins on conflict."""
+    if current == applied:
+        return old
+    if (
+        isinstance(current, dict)
+        and isinstance(applied, dict)
+        and (old is MISSING or isinstance(old, dict))
+    ):
+        out = current.copy()
+        for key in applied:
+            prior = old.get(key, MISSING) if old is not MISSING else MISSING
+            restored = revert(prior, applied[key], current.get(key, MISSING))
+            if restored is MISSING:
+                out.pop(key, None)
+            else:
+                out[key] = restored
+        return out
+    if (
+        isinstance(current, list)
+        and isinstance(applied, list)
+        and (old is MISSING or isinstance(old, list))
+    ):
+        return [v for v in current if v not in applied or (old is not MISSING and v in old)]
+    return current
+
+
+def atomic(path, data):
+    if data is None:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        f.write(data)
+    try:
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def read(path):
+    return path.read_bytes() if path.is_file() else None
+
+
+def target(root, name):
+    rel = Path(name)
+    if (
+        rel.is_absolute()
+        or rel.drive
+        or ".." in rel.parts
+        or not (rel.is_relative_to(USER) or rel.is_relative_to("MirageRuntime"))
+    ):
+        raise ValueError("Unexpected target: " + str(name))
+    path = root / rel
+    if path.resolve() != path.absolute():
+        raise ValueError("Linked location: " + str(path))
+    return path
+
+
+def font_present():
+    import winreg
+
+    for hive in [winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE]:
+        try:
+            with winreg.OpenKey(hive, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts") as key:
+                for i in range(winreg.QueryInfoKey(key)[1]):
+                    if "maple mono nf cn" in winreg.EnumValue(key, i)[0].lower():
+                        return True
+        except OSError:
+            pass
+    return False
+
+
+def command_python():
+    if FROZEN:
+        return None
+    try:
+        subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                "-c",
+                "import tkinter; t=tkinter.Tcl(); t.eval('info patchlevel')",
+            ],
+            check=True,
+            timeout=8,
+            capture_output=True,
+        )
+        return str(Path(sys.executable).resolve())
+    except (OSError, subprocess.SubprocessError):
+        print("Python/Tk missing. Using native title bar. See README.")
+        return None
+
+
+def prepare(root, mode):
+    plan = {}
+
+    def add(name, data, managed=False):
+        path = target(root, name)
+        original = read(path)
+        if original == data:
+            return
+        if original is not None and not managed:
+            raise ValueError("Custom file already exists. Move it aside first: " + str(path))
+        plan[str(name)] = (original, data, managed)
+
+    def settings(name, changes):
+        raw = read(root / USER / name)
+        current = decode(raw) if raw is not None else {}
+        if not isinstance(current, dict):
+            raise ValueError("Expected settings object: " + name)
+        updated = merge(current, changes)
+        if current != updated:
+            add(USER / name, dump(updated), True)
+
+    def config(name):
+        return decode((BASE / "config" / name).read_bytes())
+
+    for f in sorted((BASE / "preset").rglob("*")):
+        if f.is_file() and f.suffix in {
+            ".py",
+            ".pyw",
+            ".png",
+            ".sublime-menu",
+            ".sublime-commands",
+            ".sublime-theme",
+            ".sublime-color-scheme",
+        }:
+            if f.name == "Tab Context.sublime-menu" and (root / USER / f.name).exists():
+                tabs = decode((root / USER / f.name).read_bytes())
+                if not isinstance(tabs, list):
+                    raise ValueError("Invalid Tab Context menu")
+                if not any(
+                    isinstance(item, dict) and item.get("command") == "compact_tab_popup" for item in tabs
+                ):
+                    add(USER / f.name, dump(tabs + decode(f.read_bytes())), True)
+            else:
+                add(USER / f.relative_to(BASE / "preset"), f.read_bytes())
+    if FROZEN:
+        if (root / "MirageRuntime").exists() and any((root / "MirageRuntime").iterdir()):
+            raise ValueError("MirageRuntime already exists. Uninstall previous release first.")
+        runtime = Path(sys.executable).parent
+        for f in sorted(runtime.rglob("*")):
+            if f.is_file() and (
+                f == Path(sys.executable) or f.relative_to(runtime).parts[0] == "_internal"
+            ):
+                add(Path("MirageRuntime") / f.relative_to(runtime), f.read_bytes())
+    keymap = read(root / USER / KEYS)
+    current = decode(keymap) if keymap is not None else []
+    if not isinstance(current, list):
+        raise ValueError("Bad keymap")
+    binding = config("keys.json")[0]
+    if not any(
+        isinstance(k, dict)
+        and (k.get("keys") == binding["keys"] or k.get("command") == binding["command"])
+        for k in current
+    ):
+        add(USER / KEYS, dump(current + [binding]), True)
+    else:
+        print("Existing shortcut preserved. Use command palette: Toggle Title Bar.")
+    pc = read(root / USER / PC)
+    installed = decode(pc).get("installed_packages", []) if pc is not None else []
+    if not isinstance(installed, list):
+        raise ValueError("Invalid installed_packages")
+    packages = COMMON + (FULL if mode == "full" else [])
+    settings(PC, {"installed_packages": installed + [p for p in packages if p not in installed]})
+    settings("LocalizedMenu.sublime-settings", {"locale": "zh_CN"})
+    prefs = {
+        "color_scheme": "ayu-mirage.sublime-color-scheme",
+        "theme": "ayu-mirage.sublime-theme",
+        "file_icon_theme": "A File Icon.sublime-file-icons",
+        "font_size": 16,
+        "match_brackets": False,
+        "compact_window_frame": True,
+        "themed_title_bar": False,
+        "ui_native_titlebar": True,
+    }
+    if font_present():
+        prefs["font_face"] = "Maple Mono NF CN"
+    else:
+        print("Optional Maple Mono NF CN not detected. Keeping your current font.")
+    python = command_python()
+    if python:
+        prefs["mirage_python"] = python
+    elif not FROZEN:
+        prefs["compact_window_frame"] = False
+    if mode == "full":
+        prefs.update(word_wrap=True, wrap_width=0, index_files=True, show_definitions=False)
+        settings("LSP.sublime-settings", config("lsp.json"))
+        for pkg in FULL:
+            if not pkg.startswith("LSP-"):
+                continue
+            options = config("capabilities.json")
+            if pkg == "LSP-json":
+                options["disabled_capabilities"]["completionProvider"] = {"triggerCharacters": True}
+            settings(pkg + ".sublime-settings", options)
+        for program in ["node", "java"]:
+            if not shutil.which(program):
+                print(program + " missing from PATH. See README for language server requirements.")
+    # Package Control may still be downloading the base theme at first launch.
+    for package, fields in (("ayu", ("theme", "color_scheme")), ("A File Icon", ("file_icon_theme",))):
+        if not (
+            (root / "Installed Packages" / (package + ".sublime-package")).is_file()
+            or (root / "Packages" / package).is_dir()
+        ):
+            pending = prefs.setdefault("mirage_pending_assets", {})
+            for key in fields:
+                pending[key] = prefs.pop(key)
+    settings(PREFS, prefs)
+    return plan
+
+
+def install(root, mode):
+    backup = root / STATE
+    if backup.exists():
+        raise ValueError("Backup exists. Uninstall before reinstalling: " + str(backup))
+    if not (
+        (root / "Installed Packages/Package Control.sublime-package").is_file()
+        or (root / "Packages/Package Control").is_dir()
+    ):
+        raise ValueError("In Sublime: Ctrl+Shift+P > Install Package Control. Exit Sublime, then retry.")
+    plan = prepare(root, mode)
+    entries = {}
+    # Publish the restore point only after every original has been backed up.
+    staged = Path(tempfile.mkdtemp(prefix=STATE + "-pending-", dir=root))
+    for name, (old, new, managed) in plan.items():
+        if old is not None:
+            atomic(staged / "before" / name, old)
+        entries[name] = {
+            "after": hashlib.sha256(new).hexdigest(),
+            "managed": managed,
+            "existed": old is not None,
+        }
+        if managed:
+            atomic(staged / "applied" / name, new)
+    atomic(staged / "manifest.json", dump(entries))
+    staged.rename(backup)
+    try:
+        for name, (old, new, managed) in plan.items():
+            path = target(root, name)
+            if read(path) != old:
+                raise ValueError("Changed during installation: " + name)
+            atomic(path, new)
+    except BaseException:
+        uninstall(root)
+        raise
+    print("Installed", mode, "| Backup:", backup)
+    print("Open Sublime and let Package Control finish. Restart once after packages install.")
+
+
+def uninstall(root):
+    backup = root / STATE
+    if backup.resolve() != backup.absolute():
+        raise ValueError("Linked backup: " + str(backup))
+    manifest = backup / "manifest.json"
+    if not manifest.is_file():
+        raise ValueError("No active Mirage installation at " + str(root))
+    entries = decode(manifest.read_bytes())
+    changes = {}
+    for name, entry in entries.items():
+        path = target(root, name)
+        actual = read(path)
+        if actual is None:
+            continue
+        old = (backup / "before" / name).read_bytes() if entry["existed"] else None
+        if actual == old:
+            continue
+        if hashlib.sha256(actual).hexdigest() == entry["after"]:
+            changes[path] = old
+        elif entry["managed"]:
+            prior = decode(old) if old is not None else MISSING
+            applied = decode((backup / "applied" / name).read_bytes())
+            current = decode(actual)
+            if path.name == PREFS:
+                current.pop("mirage_frame_ready", None)
+                for key, value in applied.pop("mirage_pending_assets", {}).items():
+                    if key not in current.get("mirage_pending_assets", {}):
+                        applied[key] = value
+                current.pop("mirage_pending_assets", None)
+            result = revert(prior, applied, current)
+            changes[path] = old if result == prior else dump(result)
+        else:
+            print("Kept locally edited file:", path)
+    for path, data in changes.items():
+        if data is not None:
+            atomic(path, data)
+    for path, data in changes.items():
+        if data is None:
+            atomic(path, None)
+    parents = {d for path in changes for d in path.parents if d != root and root in d.parents}
+    for d in sorted(parents, key=lambda x: len(x.parts), reverse=True):
+        if d in [root / USER, root / "Packages"]:
+            continue
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    archive = backup.with_name(STATE + "-" + str(time.time_ns()))
+    backup.rename(archive)
+    print("Restored settings. Archived backup:", archive)
+    print("Third-party packages and fonts are not deleted by this script.")
+
+
+def main():
+    if sys.argv[1:2] == ["--window"] and FROZEN:
+        sys.argv.pop(1)
+        runpy.run_path(str(Path(sys._MEIPASS) / "controls.pyw"), run_name="__main__")
+        return
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["full", "appearance", "uninstall"])
+    parser.add_argument("--data", type=Path, help="Sublime data directory containing Packages")
+    args = parser.parse_args()
+    if sys.platform != "win32" or sys.getwindowsversion().build < 22000:
+        raise ValueError("Windows 11 required.")
+    root = (args.data or Path(os.environ["APPDATA"]) / "Sublime Text").resolve()
+    if not (root / "Packages").is_dir():
+        raise ValueError("Start Sublime Text 4 once first. Missing " + str(root))
+    if not args.data or root == (Path(os.environ["APPDATA"]) / "Sublime Text").resolve():
+        processes = subprocess.check_output(
+            [
+                str(Path(os.environ["SystemRoot"]) / "System32/tasklist.exe"),
+                "/FI",
+                "IMAGENAME eq sublime_text.exe",
+                "/NH",
+            ],
+            creationflags=0x08000000,
+        )
+        if b"sublime_text.exe" in processes.lower():
+            raise ValueError("Save your documents and exit Sublime Text before continuing.")
+    if args.mode == "uninstall":
+        uninstall(root)
+    else:
+        install(root, args.mode)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print("Mirage:", exc, file=sys.stderr)
+        sys.exit(1)

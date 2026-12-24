@@ -1,0 +1,779 @@
+"""Compact Windows frame for Sublime Text. Native resize borders are retained."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import sublime
+import sublime_plugin
+
+if sys.platform == "win32":
+    import ctypes as c
+    from ctypes import wintypes as wt
+
+    api = c.WinDLL("user32", use_last_error=True)
+    get_style = api.GetWindowLongW
+    get_style.argtypes = [wt.HWND, c.c_int]
+    get_style.restype = wt.LONG
+    set_style = api.SetWindowLongW
+    set_style.argtypes = [wt.HWND, c.c_int, wt.LONG]
+    set_style.restype = wt.LONG
+    update_frame = api.SetWindowPos
+    update_frame.argtypes = [wt.HWND, wt.HWND, c.c_int, c.c_int, c.c_int, c.c_int, wt.UINT]
+    update_frame.restype = wt.BOOL
+
+CAPTION = 0x00C00000
+RESIZABLE = 0x00040000
+GWL_STYLE = -16
+# SWP_FRAMECHANGED | NOACTIVATE | NOZORDER | NOMOVE | NOSIZE
+FRAME_ONLY = 0x0020 | 0x0010 | 0x0004 | 0x0002 | 0x0001
+PREFS = "Preferences.sublime-settings"
+alive = False
+lock = threading.Lock()
+
+
+def enabled():
+    return (
+        alive
+        and sys.platform == "win32"
+        and sublime.load_settings(PREFS).get("mirage_frame_ready", False)
+    )
+
+
+def requested():
+    prefs = sublime.load_settings(PREFS)
+    return bool(prefs.get("compact_window_frame") and prefs.get("theme") == "ayu-mirage.sublime-theme")
+
+
+def change_frame(hwnd, hide):
+    # These calls send synchronous messages to the editor process. Never run
+    # them inside a Sublime event or while the editor is waiting on Python.
+    with lock:
+        if (hide and not alive) or desired.get(hwnd) != hide or not api.IsWindow(wt.HWND(hwnd)):
+            return
+        old = get_style(hwnd, GWL_STYLE)
+        if not old & RESIZABLE:
+            return
+        new = old & ~CAPTION if hide else old | CAPTION
+        if new != old:
+            if not set_style(hwnd, GWL_STYLE, new):
+                if hide:
+                    sublime.set_timeout(lambda: frame_failed(hwnd))
+                return
+            if not update_frame(hwnd, None, 0, 0, 0, 0, FRAME_ONLY):
+                set_style(hwnd, GWL_STYLE, old)
+                if hide:
+                    sublime.set_timeout(lambda: frame_failed(hwnd))
+                return
+        # Match the exposed DWM border to the tab strip during live resizing.
+        try:
+            color = wt.DWORD(0x403329 if hide else 0xFFFFFFFF)
+            c.WinDLL("dwmapi").DwmSetWindowAttribute(wt.HWND(hwnd), 34, c.byref(color), 4)
+        except (OSError, AttributeError):
+            pass
+
+
+helpers = {}
+desired = {}
+previous = {}
+failed = False
+script = Path(__file__).parent / "CompactFrameSupport/controls.pyw"
+
+
+def frame_failed(hwnd):
+    if alive and desired.get(hwnd):
+        fail("Windows could not apply compact mode.")
+
+
+def launch_command():
+    data = Path(sublime.packages_path()).parent
+    bundled = data / "MirageRuntime/Mirage.exe"
+    if bundled.is_file():
+        return [str(bundled), "--window"]
+    prefs = sublime.load_settings(PREFS)
+    explicit = prefs.get("mirage_python")
+    if explicit:
+        paths = [Path(explicit)]
+    else:
+        paths = []
+        for var, pattern in (
+            ("APPDATA", "uv/python/cpython-3.*-windows-x86_64-none/pythonw.exe"),
+            ("LOCALAPPDATA", "Programs/Python/Python3*/pythonw.exe"),
+        ):
+            if os.getenv(var):
+                paths.extend(sorted(Path(os.environ[var]).glob(pattern), reverse=True))
+        # Prefer the tested Tk build when several managed Pythons coexist.
+        paths.sort(key=lambda p: not p.parent.name.startswith("cpython-3.12-"))
+    for path in paths:
+        if path.is_absolute() and path.is_file() and script.is_file():
+            return [str(path), "-I", "-B", str(script)]
+    return []
+
+
+def native(window, hide):
+    if not window.is_valid():
+        return
+    hwnd = window.hwnd()
+    if not hwnd:
+        return
+    if hide:
+        if not get_style(hwnd, GWL_STYLE) & RESIZABLE:
+            return
+        if window.id() not in previous:
+            previous[window.id()] = (window.is_menu_visible(), window.get_tabs_visible())
+        if window.is_menu_visible():
+            window.set_menu_visible(False)
+        if not window.get_tabs_visible():
+            window.set_tabs_visible(True)
+    else:
+        old = previous.pop(window.id(), None)
+        if old is None:
+            return
+        if window.is_menu_visible() != old[0]:
+            window.set_menu_visible(old[0])
+        if window.get_tabs_visible() != old[1]:
+            window.set_tabs_visible(old[1])
+    desired[hwnd] = hide
+    threading.Thread(target=change_frame, args=(hwnd, hide), daemon=True).start()
+
+
+# ST's built-in menus have dynamic labels. They may be absent in a clean install.
+CAPTIONS = {
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "select_all": "Select All",
+    "undo": "Undo",
+    "redo": "Redo",
+    "soft_undo": "Soft Undo",
+    "soft_redo": "Soft Redo",
+    "toggle_full_screen": "Toggle Full Screen",
+    "toggle_distraction_free": "Distraction Free Mode",
+    "toggle_side_bar": "Toggle Side Bar",
+    "toggle_minimap": "Toggle Minimap",
+    "toggle_status_bar": "Toggle Status Bar",
+    "toggle_panel": "Toggle Panel",
+    "close_by_index": "Close",
+    "close_others_by_index": "Close Other Tabs",
+    "close_to_right_by_index": "Close Tabs to the Right",
+    "close_selected": "Close Selected Tabs",
+    "close_unselected": "Close Unselected Tabs",
+    "open_context_url": "Open URL",
+    "goto_definition": "Go to Definition",
+    "copy_path": "Copy File Path",
+    "new_file": "New File",
+    "prompt_open_file": "Open File…",
+    "save": "Save",
+    "save_as": "Save As…",
+}
+
+
+def menu_label(entry):
+    return entry.get("caption") or CAPTIONS.get(entry.get("command"), "")
+
+
+def menu_source(resource="Main.sublime-menu"):
+    # Merge contribution points in package order, including localized overrides.
+    def merge(dest, entries):
+        for entry in entries:
+            if entry.get("platform") not in (None, "Windows", "!OSX", "!Linux"):
+                continue
+            ident = entry.get("id")
+            old = next((x for x in dest if ident and x.get("id") == ident), None)
+            if old is None:
+                old = {}
+                dest.append(old)
+            old.update({k: v for k, v in entry.items() if k != "children"})
+            if "children" in entry:
+                merge(old.setdefault("children", []), entry["children"])
+
+    result = []
+    for path in sublime.find_resources(resource):
+        try:
+            merge(result, sublime.decode_value(sublime.load_resource(path)))
+        except Exception as exc:
+            print("Compact menu:", path, exc)
+    return result
+
+
+def popup_tree(window):
+    commands = {}
+    view = window.active_view()
+    tabs = window.views_in_group(window.active_group())
+    recent = {
+        "open_recent_file": window.file_history(),
+        "open_recent_folder": sublime.folder_history(),
+        "open_recent_project_or_workspace": sublime.project_history(),
+    }
+
+    def leaf(label, name, args, marked=False):
+        index = len(commands) + 1
+        commands[index] = (name, args)
+        return [label.replace("&", "&&"), index, bool(marked)]
+
+    def dynamic(name):
+        if name == "$file_types":
+            return [
+                leaf(s.name, "set_file_type", {"syntax": s.path}, view and view.syntax() == s)
+                for s in sorted(sublime.list_syntaxes(), key=lambda s: s.name.casefold())
+                if not s.hidden
+            ]
+        items = []
+        for key, ext, cmd, arg in [
+            ("$build_systems", "sublime-build", "set_build_system", "file"),
+            ("$macros", "sublime-macro", "run_macro_file", "file"),
+            ("$dictionaries", "dic", "set_setting", "value"),
+        ]:
+            if name != key:
+                continue
+            for path in sorted(sublime.find_resources("*." + ext), key=lambda s: Path(s).stem.casefold()):
+                args = {arg: ("res://" if key == "$macros" else "") + path}
+                if key == "$dictionaries":
+                    args["setting"] = "dictionary"
+                items.append(leaf(Path(path).stem, cmd, args))
+        return items
+
+    def build(entries):
+        rows = []
+        for entry in entries:
+            caption = menu_label(entry)
+            name = entry.get("command", "")
+            args = entry.get("args", {})
+            index = args.get("index", -1)
+            if caption == "-":
+                if rows and rows[-1]:
+                    rows.append(None)
+                continue
+            if name.startswith("$"):
+                rows.extend(dynamic(name))
+                continue
+            checked = False
+            if name in recent:
+                paths = recent[name]
+                if not 0 <= index < len(paths):
+                    continue
+                caption = str(paths[index])
+            elif name == "select_by_index":
+                if not 0 <= index < len(tabs):
+                    continue
+                tab = tabs[index]
+                caption = tab.name() or os.path.basename(tab.file_name() or "") or "未命名"
+                checked = tab == view
+            elif name == "select_bookmark" and view:
+                marks = view.get_regions("bookmarks")
+                if not 0 <= index < len(marks):
+                    continue
+                caption = "第 %s 行" % (view.rowcol(marks[index].begin())[0] + 1)
+            elif name == "set_build_system" and index >= 0:
+                builds = (window.project_data() or {}).get("build_systems", [])
+                if index >= len(builds):
+                    continue
+                caption = builds[index].get("name", "")
+            elif name in ("toggle_setting", "set_setting") and view and "setting" in args:
+                checked = view.settings().get(args["setting"]) == args.get("value", True)
+            elif name == "toggle_menu" or name == "toggle_tabs":
+                # The tab strip is the window frame in compact mode.
+                continue
+            elif name == "lsp_fold":
+                if args.get("hidden"):
+                    continue
+                caption = caption or "LSP 折叠"
+            if not caption:
+                continue
+            if "children" in entry:
+                children = build(entry["children"])
+                if children:
+                    rows.append([caption, children, False])
+            elif name:
+                rows.append(leaf(caption, name, args, checked))
+            if rows and rows[-1] and entry.get("mnemonic"):
+                key = entry["mnemonic"]
+                rows[-1][0] = rows[-1][0].replace("(" + key + ")", "(&" + key + ")")
+        if rows and not rows[-1]:
+            rows.pop()
+        return rows
+
+    return build(menu_source()), commands
+
+
+def context_tree(window, view, event):
+    commands = {}
+    path = view.file_name()
+    point = view.window_to_text((event["x"], event["y"]))
+    line = view.substr(view.line(point))
+    is_url = bool(re.search(r"(?:https?|ftp)://", line))
+    synt = view.syntax()
+    web = bool(synt and ("html" in synt.scope or "xml" in synt.scope))
+    repo = bool(path and any((d / ".git").exists() for d in Path(path).parents))
+    shortcuts = {
+        "cut": "Ctrl+X",
+        "copy": "Ctrl+C",
+        "paste": "Ctrl+V",
+        "select_all": "Ctrl+A",
+        "goto_definition": "F12",
+    }
+    translations = {"diff_changes": "查看未保存的更改…", "lsp_format": "格式化代码"}
+
+    def build(nodes):
+        rows = []
+        for entry in nodes:
+            label = menu_label(entry)
+            cmd = entry.get("command", "")
+            if label == "-":
+                if rows and rows[-1]:
+                    rows.append(None)
+                continue
+            if "children" in entry:
+                children = build(entry["children"])
+                if children:
+                    rows.append([label, children, False])
+                continue
+            if not cmd:
+                continue
+            if cmd == "open_context_url" and not is_url:
+                continue
+            if cmd == "open_in_browser" and not web:
+                continue
+            if cmd.startswith("sublime_merge_") and not repo:
+                continue
+            if cmd == "force_reopen_as" and not (
+                path and Path(path).suffix.lower() in (".jpg", ".gif", ".png", ".jpeg", ".webp", ".bmp")
+            ):
+                continue
+            if cmd in ("revert_hunk", "toggle_inline_diff") and not (repo or view.is_dirty()):
+                continue
+            if cmd == "goto_definition" and not view.substr(view.word(point)).strip():
+                continue
+            if cmd in ("copy_path", "open_dir", "open_terminal", "reveal_in_side_bar") and not path:
+                continue
+            label = translations.get(cmd, label)
+            if not label:
+                continue
+            args = dict(entry.get("args", {}))
+            if cmd in ("open_dir", "open_terminal"):
+                args = sublime.expand_variables(args, window.extract_variables())
+            if cmd in (
+                "open_context_url",
+                "goto_definition",
+                "toggle_inline_diff",
+                "revert_hunk",
+            ) or cmd.startswith("lsp_"):
+                args["event"] = event
+            if cmd in shortcuts:
+                label += "\t" + shortcuts[cmd]
+            index = len(commands) + 1
+            commands[index] = (cmd, args)
+            rows.append([label, index, False])
+        if rows and not rows[-1]:
+            rows.pop()
+        return rows
+
+    entries = menu_source("Context.sublime-menu")
+    return build(entries), commands
+
+
+def tab_tree(window, group, index):
+    sheets = window.sheets_in_group(group)
+    target = sheets[index]
+    selected = window.selected_sheets_in_group(group)
+    active = target in selected
+    many = active and len(selected) > 1
+    right = index + 1 < len(sheets)
+    compare = {s.id() for s in window.selected_sheets() if s.view()}
+    compare.add(target.id())
+    commands = {}
+    rows = []
+    for item in menu_source("Tab Context.sublime-menu"):
+        label = menu_label(item)
+        name = item.get("command", "")
+        if label == "-":
+            if rows and rows[-1]:
+                rows.append(None)
+            continue
+        if name == "compact_tab_popup" or not name:
+            continue
+        if name == "close_others_by_index" and (not active or many or len(sheets) < 2):
+            continue
+        if name == "close_selected" and not many:
+            continue
+        if name == "close_unselected" and (not many or len(sheets) == len(selected)):
+            continue
+        if name in ("close_to_right_by_index", "close_unmodified_to_right_by_index") and not right:
+            continue
+        if name == "diff_views":
+            if len(compare) != 2 or not target.view():
+                continue
+            label = "比较所选标签页…" if many else "与当前标签页比较…"
+        if name == "new_file":
+            label += "\tCtrl+N"
+        if name == "prompt_open_file":
+            label += "\tCtrl+O"
+        if not label:
+            continue
+        args = dict(item.get("args", {}))
+        if args.get("group") == -1:
+            args["group"] = group
+        if args.get("index") == -1:
+            args["index"] = index
+        key = len(commands) + 1
+        commands[key] = (name, args)
+        rows.append([label, key, False])
+    if rows and not rows[-1]:
+        rows.pop()
+    return rows, commands
+
+
+def tab_snapshot(w, group):
+    return (
+        group,
+        tuple(s.id() for s in w.sheets_in_group(group)),
+        tuple(s.id() for s in w.selected_sheets()),
+    )
+
+
+class CompactTabPopupCommand(sublime_plugin.WindowCommand):
+    # The native tab menu supplies a resolved group and tab index here.
+    # Never infer the target from tab widths or switch the selected document.
+    def is_visible(self, group=-1, index=-1):
+        w = self.window
+        proc = helpers.get(w.id())
+        if not alive or not enabled() or not proc or proc.poll() is not None:
+            return False
+        if group < 0 or group >= w.num_groups() or not 0 <= index < w.num_sheets_in_group(group):
+            return False
+        hwnd = wt.HWND(w.hwnd())
+        if get_style(hwnd, GWL_STYLE) & CAPTION or not w.get_tabs_visible():
+            return False
+        pt = wt.POINT()
+        # Plugin host and the menu helper may use different DPI awareness.
+        # Map the actual click to fractions of this window's client rectangle.
+        rect = wt.RECT()
+        if not api.GetCursorPos(c.byref(pt)) or not api.ScreenToClient(hwnd, c.byref(pt)):
+            return False
+        if not api.GetClientRect(hwnd, c.byref(rect)) or not rect.right or not rect.bottom:
+            return False
+        anchor = {"tab": [pt.x / rect.right, pt.y / rect.bottom]}
+        snapshot = tab_snapshot(w, group)
+        rows, commands = tab_tree(w, group, index)
+        if not rows:
+            return False
+
+        def show():
+            if not alive or not w.is_valid() or helpers.get(w.id()) is not proc:
+                return
+            if group >= w.num_groups() or snapshot != tab_snapshot(w, group):
+                return
+            send_popup(w, proc, rows, commands, anchor, tabs=snapshot)
+
+        # Post, never send synchronously while the editor is building the popup.
+        if api.PostMessageW(hwnd, 0x001F, 0, 0):
+            sublime.set_timeout(show, 12)
+        return False
+
+    def run(self, group=-1, index=-1):
+        pass
+
+
+def send_popup(window, process, tree, commands, position=None, view=None, tabs=None):
+    token = getattr(process, "menu_token", 0) + 1
+    process.menu_token = token
+    process.menu_actions = commands
+    process.context_target = view
+    process.tab_target = tabs
+    if position is not None:
+        api.AllowSetForegroundWindow(process.pid)
+    payload = json.dumps([token, position, tree], ensure_ascii=True) + "\n"
+
+    def write():
+        try:
+            with process.write_lock:
+                if process.menu_token == token:
+                    process.stdin.write(payload)
+                    process.stdin.flush()
+        except (ValueError, OSError):
+            pass
+
+    threading.Thread(target=write, daemon=True).start()
+
+
+class CompactEditorContextCommand(sublime_plugin.TextCommand):
+    def run(self, edit, location):
+        view = self.view
+        w = view.window()
+        proc = helpers.get(w.id()) if w else None
+        if not proc:
+            return
+        try:
+            tree, commands = context_tree(w, view, location)
+            send_popup(w, proc, tree, commands, [location["x"], location["y"]], view)
+        except Exception:
+            import traceback
+
+            traceback.print_exc()
+            view.run_command("context_menu", {"event": location, "compact_native": True})
+
+    def is_visible(self):
+        return True
+
+
+def offer_menu(window, process):
+    try:
+        tree, commands = popup_tree(window)
+    except Exception:
+        import traceback
+
+        traceback.print_exc()
+        tree = [["命令面板…", 1, False]]
+        commands = {1: ("show_overlay", {"overlay": "command_palette"})}
+    send_popup(window, process, tree, commands)
+
+
+def handle(window, process, event):
+    if not alive or not window.is_valid() or helpers.get(window.id()) is not process:
+        return
+    if event == "ready":
+        process.ready = True
+        sync()
+    elif event == "menu" and enabled():
+        offer_menu(window, process)
+    elif event.startswith("choose ") and enabled():
+        _, token, choice = event.split()
+        if int(token) != getattr(process, "menu_token", None):
+            return
+        action = process.menu_actions.get(int(choice))
+        process.menu_actions = {}
+        tabs = process.tab_target
+        if tabs is not None and (tabs[0] >= window.num_groups() or tabs != tab_snapshot(window, tabs[0])):
+            return
+        view = process.context_target
+        if view is not None:
+            if not view.is_valid() or view.window() != window:
+                return
+            if window.active_view() != view:
+                window.focus_view(view)
+        if action:
+            window.run_command(*action)
+    elif event == "stopped":
+        fail("Window helper stopped. Check Python/Tk or the Windows bundle.")
+
+
+def listen(window, process):
+    try:
+        for line in process.stdout:
+            event = line.strip()
+            if event in ("ready", "menu") or re.fullmatch(r"choose [0-9]+ [0-9]{1,6}", event):
+                sublime.set_timeout(lambda msg=event: handle(window, process, msg))
+            elif event:
+                print("Mirage helper:", event)
+    finally:
+        sublime.set_timeout(lambda: handle(window, process, "stopped"))
+
+
+def stop(wid):
+    proc = helpers.pop(wid, None)
+    if proc and proc.poll() is None:
+        proc.terminate()
+
+
+def start(window):
+    command = launch_command()
+    if not command:
+        fail("Install the Windows bundle or set mirage_python to Python with Tk.")
+        return
+    hwnd = window.hwnd()
+    pid = wt.DWORD()
+    api.GetWindowThreadProcessId(wt.HWND(hwnd), c.byref(pid))
+    try:
+        proc = subprocess.Popen(
+            command + [str(hwnd), str(pid.value)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            creationflags=0x08000000,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except OSError as exc:
+        fail(str(exc))
+        return
+    proc.write_lock = threading.Lock()
+    proc.ready = False
+    wid = window.id()
+    helpers[wid] = proc
+    threading.Thread(target=listen, args=(window, proc), daemon=True).start()
+
+    def timeout():
+        if helpers.get(wid) is proc and not proc.ready:
+            fail("Window helper startup timed out.")
+
+    sublime.set_timeout(timeout, 8000)
+
+
+def mark(value):
+    prefs = sublime.load_settings(PREFS)
+    if value:
+        if not prefs.get("mirage_frame_ready"):
+            prefs.set("mirage_frame_ready", True)
+    elif prefs.has("mirage_frame_ready"):
+        prefs.erase("mirage_frame_ready")
+
+
+def restore():
+    mark(False)
+    for wid in list(helpers):
+        stop(wid)
+    for w in sublime.windows():
+        if w.id() in previous:
+            native(w, False)
+
+
+def fail(message):
+    global failed
+    failed = True
+    restore()
+    print("Sublime Mirage:", message)
+    sublime.status_message("Mirage: " + message)
+
+
+def sync():
+    global failed
+    if not alive or sys.platform != "win32":
+        return
+    if not requested():
+        failed = False
+        restore()
+        return
+    if failed:
+        return
+    wins = [w for w in sublime.windows() if w.is_valid() and w.hwnd()]
+    # Theme settings apply to all windows. Never duplicate the buttons on a split.
+    if (
+        not wins
+        or any(w.num_groups() != 1 for w in wins)
+        or "Packages/ayu/ayu-mirage.sublime-theme"
+        not in sublime.find_resources("ayu-mirage.sublime-theme")
+        or not all(
+            (script.parent / name).is_file()
+            for name in ("window-icons.png", "tab-base.png", "nav-left.png", "nav-right.png")
+        )
+    ):
+        restore()
+        return
+    for w in wins:
+        if w.id() not in helpers:
+            start(w)
+            if failed:
+                return
+    if all(helpers[w.id()].ready and helpers[w.id()].poll() is None for w in wins):
+        mark(True)
+        for w in wins:
+            if w.id() not in previous or get_style(w.hwnd(), GWL_STYLE) & CAPTION:
+                native(w, True)
+
+
+def finish_install():
+    # Allowlist exactly three choices. Never turn arbitrary data into settings.
+    prefs = sublime.load_settings(PREFS)
+    pending = prefs.get("mirage_pending_assets")
+    if not isinstance(pending, dict) or not pending:
+        return
+    waiting = pending.copy()
+    for key, asset in (
+        ("theme", "ayu/ayu-mirage.sublime-theme"),
+        ("color_scheme", "ayu/ayu-mirage.sublime-color-scheme"),
+        ("file_icon_theme", "A File Icon/icons/color/A File Icon.sublime-file-icons"),
+    ):
+        name = asset.split("/")[-1]
+        if waiting.get(key) == name and "Packages/" + asset in sublime.find_resources(name):
+            prefs.set(key, name)
+            del waiting[key]
+    if pending != waiting:
+        if waiting:
+            prefs.set("mirage_pending_assets", waiting)
+        else:
+            prefs.erase("mirage_pending_assets")
+        sublime.save_settings(PREFS)
+
+
+def observe():
+    if alive and sys.platform == "win32":
+        finish_install()
+        sync()
+        sublime.set_timeout(observe, 1500)
+
+
+def changed():
+    sublime.set_timeout(sync, 80)
+
+
+class ToggleCompactWindowFrameCommand(sublime_plugin.ApplicationCommand):
+    def run(self):
+        if sys.platform != "win32":
+            return
+        prefs = sublime.load_settings(PREFS)
+        value = not prefs.get("compact_window_frame", False)
+        restore()
+        prefs.set("compact_window_frame", value)
+        sublime.save_settings(PREFS)
+        sync()
+
+
+class CompactWindowFrameEvents(sublime_plugin.EventListener):
+    def on_text_command(self, view, command_name, args):
+        if command_name != "context_menu" or not args or not enabled():
+            return
+        if args.pop("compact_native", False):
+            return
+        w = view.window()
+        event = args.get("event", {})
+        if not w or w.id() not in helpers or view not in w.views():
+            return
+        if "x" not in event or "y" not in event:
+            return
+        if get_style(w.hwnd(), GWL_STYLE) & CAPTION:
+            return
+        return ("compact_editor_context", {"location": dict(event)})
+
+    def on_new_window(self, window):
+        sublime.set_timeout(sync, 300)
+
+    def on_pre_close_window(self, window):
+        stop(window.id())
+        previous.pop(window.id(), None)
+        if sys.platform == "win32":
+            desired.pop(window.hwnd(), None)
+        sublime.set_timeout(sync, 250)
+
+    def on_post_window_command(self, window, command_name, args):
+        if command_name in (
+            "toggle_full_screen",
+            "toggle_distraction_free",
+            "set_layout",
+            "new_pane",
+            "close_pane",
+            "focus_group",
+        ):
+            sublime.set_timeout(sync, 100)
+
+
+def plugin_loaded():
+    global alive
+    if sys.platform != "win32":
+        return
+    alive = True
+    mark(False)
+    sublime.load_settings(PREFS).add_on_change("mirage_frame", changed)
+    sublime.set_timeout(observe, 350)
+
+
+def plugin_unloaded():
+    global alive
+    alive = False
+    if sys.platform == "win32":
+        sublime.load_settings(PREFS).clear_on_change("mirage_frame")
+        restore()

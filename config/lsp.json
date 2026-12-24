@@ -1,0 +1,20 @@
+{
+  "show_view_status": false,
+  "show_diagnostics_severity_level": 0,
+  "show_diagnostics_annotations_severity_level": 0,
+  "show_diagnostics_panel_on_save": 0,
+  "show_diagnostics_count_in_view_status": false,
+  "show_diagnostics_in_view_status": false,
+  "show_diagnostics_in_hover": false,
+  "show_messages_panel_level": 0,
+  "show_code_actions": "",
+  "show_code_actions_in_hover": false,
+  "show_symbol_action_links": false,
+  "show_signature_help": false,
+  "show_inlay_hints": false,
+  "document_highlight_style": "",
+  "semantic_highlighting": false,
+  "lsp_format_on_save": false,
+  "lsp_format_on_paste": false,
+  "format_on_type": false
+}

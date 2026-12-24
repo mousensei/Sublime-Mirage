@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "scope": "bracketdepth.level0",
+      "foreground": "#C285FF",
+      "background": "#242937"
+    },
+    {
+      "scope": "bracketdepth.level1",
+      "foreground": "#00E7AB",
+      "background": "#242937"
+    },
+    {
+      "scope": "bracketdepth.level2",
+      "foreground": "#FF6268",
+      "background": "#242937"
+    },
+    {
+      "scope": "bracketdepth.level3",
+      "foreground": "#FFCC66",
+      "background": "#242937"
+    },
+    {
+      "scope": "bracketdepth.level4",
+      "foreground": "#69C6FF",
+      "background": "#242937"
+    },
+    {
+      "scope": "bracketdepth.level5",
+      "foreground": "#F28FD1",
+      "background": "#242937"
+    }
+  ]
+}

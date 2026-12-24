@@ -1,0 +1,31 @@
+{
+  "disabled_capabilities": {
+    "hoverProvider": true,
+    "signatureHelpProvider": true,
+    "codeActionProvider": true,
+    "codeLensProvider": true,
+    "inlayHintProvider": true,
+    "documentHighlightProvider": true,
+    "documentLinkProvider": true,
+    "colorProvider": true,
+    "documentOnTypeFormattingProvider": true,
+    "documentFormattingProvider": true,
+    "documentRangeFormattingProvider": true,
+    "semanticTokensProvider": true,
+    "linkedEditingRangeProvider": true,
+    "diagnosticProvider": true,
+    "renameProvider": true,
+    "definitionProvider": true,
+    "implementationProvider": true,
+    "typeDefinitionProvider": true,
+    "declarationProvider": true,
+    "referencesProvider": true,
+    "callHierarchyProvider": true,
+    "typeHierarchyProvider": true,
+    "selectionRangeProvider": true,
+    "foldingRangeProvider": true,
+    "documentSymbolProvider": true,
+    "workspaceSymbolProvider": true,
+    "monikerProvider": true
+  }
+}

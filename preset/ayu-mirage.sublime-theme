@@ -1,0 +1,147 @@
+[
+    {
+        "class": "tabset_control",
+        "settings": [
+            "mirage_frame_ready"
+        ],
+        "content_margin": [
+            0,
+            0,
+            132,
+            10
+        ],
+        "layer1.texture": "User/CompactFrameSupport/tab-base.png",
+        "layer1.inner_margin": [
+            0,
+            0,
+            0,
+            13
+        ],
+        "layer1.tint": [
+            255,
+            255,
+            255
+        ],
+        "layer1.opacity": 1,
+        "layer3.texture": "User/CompactFrameSupport/window-icons.png",
+        "layer3.inner_margin": [
+            44,
+            38,
+            112,
+            0
+        ],
+        "layer3.tint": "#c2cad9",
+        "layer3.opacity": 1
+    },
+    {
+        "class": "scroll_tabs_left_button",
+        "settings": [
+            "mirage_frame_ready"
+        ],
+        "content_margin": [
+            39,
+            15
+        ],
+        "layer0.texture": "User/CompactFrameSupport/nav-left.png",
+        "layer0.inner_margin": [
+            0,
+            0,
+            0,
+            0
+        ],
+        "layer0.tint": "#c2cad9",
+        "layer0.opacity": 1
+    },
+    {
+        "class": "tabset_control",
+        "settings": [
+            "mirage_frame_ready"
+        ],
+        "layer2.texture": "ayu/assets/separator-top.png",
+        "layer2.inner_margin": [
+            0,
+            2,
+            0,
+            0
+        ],
+        "layer2.tint": "#202632",
+        "layer2.opacity": 1
+    },
+    {
+        "class": "tab_control",
+        "settings": [
+            "mirage_frame_ready"
+        ],
+        "layer3.texture": "ayu/assets/separator-top.png",
+        "layer3.inner_margin": [
+            0,
+            2,
+            0,
+            0
+        ],
+        "layer3.tint": "#1D2331",
+        "layer3.opacity": 1
+    },
+    {
+        "class": "show_tabs_dropdown_button",
+        "content_margin": [
+            0,
+            0
+        ],
+        "layer0.opacity": 0,
+        "settings": [
+            "mirage_frame_ready"
+        ]
+    },
+    {
+        "class": "scroll_tabs_left_button",
+        "settings": [
+            "mirage_frame_ready"
+        ],
+        "attributes": [
+            "hover"
+        ],
+        "layer0.tint": "#ffcc66"
+    },
+    {
+        "class": "scroll_tabs_right_button",
+        "settings": [
+            "mirage_frame_ready"
+        ],
+        "content_margin": [
+            17,
+            15
+        ],
+        "layer0.texture": "User/CompactFrameSupport/nav-right.png",
+        "layer0.inner_margin": [
+            0,
+            0,
+            0,
+            0
+        ],
+        "layer0.tint": "#c2cad9",
+        "layer0.opacity": 1
+    },
+    {
+        "class": "scroll_tabs_right_button",
+        "settings": [
+            "mirage_frame_ready"
+        ],
+        "attributes": [
+            "hover"
+        ],
+        "layer0.tint": "#ffcc66"
+    },
+    {
+        "class": "tab_control",
+        "attributes": [
+            "!selected"
+        ],
+        "settings": [
+            "mirage_frame_ready"
+        ],
+        "layer0.texture": "",
+        "layer0.tint": "#1f2430",
+        "layer0.opacity": 1
+    }
+]
