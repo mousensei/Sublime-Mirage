@@ -36,6 +36,12 @@ TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|//[^\r\n]*|/\*.*?\*/|,(?=\s*[}\]])', re.S
 STATE = "Sublime-Mirage-Backup"
 
 
+def step(value, phase):
+    """Line-based progress messages only when launched by the graphical setup."""
+    if os.environ.get("MIRAGE_SETUP_PROGRESS") == "1":
+        print("@step", value, phase, flush=True)
+
+
 def decode(raw):
     text = raw.decode("utf-8-sig")
 
@@ -275,6 +281,7 @@ def prepare(root, mode):
 
 
 def install(root, mode):
+    step(31, "check")
     backup = root / STATE
     if backup.exists():
         raise ValueError("Backup exists. Uninstall before reinstalling: " + str(backup))
@@ -284,6 +291,7 @@ def install(root, mode):
     ):
         raise ValueError("In Sublime: Ctrl+Shift+P > Install Package Control. Exit Sublime, then retry.")
     plan = prepare(root, mode)
+    step(38, "backup")
     entries = {}
     # Publish the restore point only after every original has been backed up.
     staged = Path(tempfile.mkdtemp(prefix=STATE + "-pending-", dir=root))
@@ -300,19 +308,24 @@ def install(root, mode):
     atomic(staged / "manifest.json", dump(entries))
     staged.rename(backup)
     try:
-        for name, (old, new, managed) in plan.items():
+        step(44, "write")
+        for i, (name, (old, new, managed)) in enumerate(plan.items(), 1):
             path = target(root, name)
             if read(path) != old:
                 raise ValueError("Changed during installation: " + name)
             atomic(path, new)
+            if i % 16 == 0 or i == len(plan):
+                step(44 + 54 * i // len(plan), "write")
     except BaseException:
-        uninstall(root)
+        uninstall(root, rollback=True)
         raise
     print("Installed", mode, "| Backup:", backup)
     print("Open Sublime and let Package Control finish. Restart once after packages install.")
 
 
-def uninstall(root):
+def uninstall(root, rollback=False):
+    if not rollback:
+        step(31, "restore")
     backup = root / STATE
     if backup.resolve() != backup.absolute():
         raise ValueError("Linked backup: " + str(backup))
@@ -345,12 +358,16 @@ def uninstall(root):
             changes[path] = old if result == prior else dump(result)
         else:
             print("Kept locally edited file:", path)
+    if not rollback:
+        step(48, "restore")
     for path, data in changes.items():
         if data is not None:
             atomic(path, data)
-    for path, data in changes.items():
+    for i, (path, data) in enumerate(changes.items(), 1):
         if data is None:
             atomic(path, None)
+        if not rollback and (i % 16 == 0 or i == len(changes)):
+            step(48 + 50 * i // len(changes), "restore")
     parents = {d for path in changes for d in path.parents if d != root and root in d.parents}
     for d in sorted(parents, key=lambda x: len(x.parts), reverse=True):
         if d in [root / USER, root / "Packages"]:
@@ -366,6 +383,10 @@ def uninstall(root):
 
 
 def main():
+    if os.environ.get("MIRAGE_SETUP_PROGRESS") == "1":
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None:
+                stream.reconfigure(encoding="utf-8")
     if sys.argv[1:2] == ["--window"] and FROZEN:
         sys.argv.pop(1)
         runpy.run_path(str(Path(sys._MEIPASS) / "controls.pyw"), run_name="__main__")

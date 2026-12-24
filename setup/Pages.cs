@@ -1,0 +1,79 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace MirageSetup
+{
+    internal sealed partial class Setup
+    {
+        void Title(Graphics g,string heading,string desc)
+        {
+            Art.Label(g,heading,319,25,510,44,25,Art.Text,true);
+            Art.Label(g,desc,320,65,510,25,14,Art.Dim);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var g=e.Graphics;
+            g.Clear(Art.Bg);
+            Art.Init(g,scale);
+            Art.Landscape(g);
+            if(page==ScreenMode.Select || page==ScreenMode.Restore){
+                if(page==ScreenMode.Select){
+                    Title(g,"选择安装方式","安装前自动备份配置，以后可用本程序还原。");
+                    Art.Label(g,appearance?"仅调整外观，不更改自动换行、编码和语言服务。":"完整模式只保留 LSP 补全，关闭诊断提示、自动格式化和定义跳转。",
+                        322,286,510,28,13,appearance?Art.Dim:Art.Gold);
+                }else{
+                    Title(g,"卸载并还原","此目录已经安装过 Sublime Mirage。");
+                    Art.Box(g,322,110,500,184,10,Art.Panel,Art.Stroke);
+                    Art.Label(g,"将恢复安装前的配置",342,125,450,32,17,Art.Text,true);
+                    Art.Label(g,"移除本工具写入的文件，保留第三方插件和字体。\n安装后手动修改的设置会尽量保留。\n还原后，原备份仍保存在数据目录中。",
+                        342,161,455,83,14,Art.Dim,false,false,true);
+                    Art.Label(g,"如需更换安装方式，请先还原，再重新运行安装程序。",342,246,459,32,13,Art.Gold);
+                }
+                Art.Line(g,Art.Stroke,1,322,321,822,321);
+                bool ok=profile.Need==Requirement.Ready;
+                var tint=ok?Art.Mint:Art.Gold;
+                Art.Disc(g,tint,332,348,8);
+                if(ok) Art.Line(g,Art.Panel,1.8f,328,348,331,351,336,345);
+                else {Art.Line(g,Art.Panel,2,332,344,332,349);Art.Disc(g,Art.Panel,332,352,1);}
+                Art.Label(g,status,347,332,action!=""?355:468,32,13.5f,tint);
+                Art.Label(g,"配置目录",321,375,75,32,13,Art.Dim);
+                string folder=profile.Root==Profile.DefaultRoot?@"%APPDATA%\Sublime Text":profile.Root;
+                Art.Label(g,folder,397,375,323,32,13,Art.Dim,false,false,false,"Segoe UI");
+            }else if(page==ScreenMode.Help){
+                Title(g,"准备安装环境","完成以下操作后，返回这里重新检测。");
+                var steps=profile.Need==Requirement.Packages?
+                    new[]{"打开 Sublime Text，按 Ctrl + Shift + P。","输入 Install Package Control，选中并按回车。","等待安装完成，保存文件并退出所有编辑器窗口。"}:
+                    new[]{"启动一次 Sublime Text 4，等待编辑器完成初始化。","保存工作并退出所有 Sublime Text 窗口。","便携版用户可在上一页选择包含 Packages 的 Data 目录。"};
+                for(int i=0;i<3;i++){
+                    Art.Disc(g,Art.C(0x473e34),342,150+76*i,17);
+                    Art.Label(g,(i+1).ToString(),325,133+76*i,34,34,15,Art.Gold,true,true);
+                    Art.Label(g,steps[i],373,120+76*i,445,60,14,Art.Text,false,false,true);
+                }
+            }else if(page==ScreenMode.Progress){
+                Title(g,restoring?"正在还原配置":"正在安装","请保持此窗口打开，暂时不要启动 Sublime Text。");
+                Art.Label(g,stage,322,200,375,36,16,Art.Text,true);
+                Art.Label(g,percent+"%",737,200,84,36,20,Art.Gold,true,true);
+                Art.Box(g,323,251,496,10,5,Art.Stroke,Color.Transparent);
+                if(percent>0) Art.Box(g,323,251,Math.Max(10,496*percent/100),10,5,Art.Gold,Color.Transparent);
+            }else{
+                bool ok=page==ScreenMode.Done;
+                Color ink=ok?Art.Mint:Art.Gold;
+                Art.Disc(g,Color.FromArgb(30,ink),353,72,31);
+                if(ok)Art.Line(g,ink,3.5f,340,72,350,82,367,62);
+                else Art.Label(g,"!",323,40,60,62,32,ink,true,true);
+                Art.Label(g,ok?(restoring?"已还原原有配置":"配置安装完成"):"操作未完成",319,122,501,50,25,Art.Text,true);
+                string desc=ok?(restoring?"现在可以重新打开 Sublime Text。备份已在数据目录中归档。":
+                    "请打开 Sublime Text 并保持联网。等待 Package Control 下载插件，完成后重启一次编辑器。"):message;
+                Art.Label(g,desc,321,178,500,ok?86:203,15,Art.Dim,false,false,true);
+                if(ok){
+                    Art.Label(g,message,321,270,500,85,13,Art.Gold,false,false,true);
+                    if(!restoring)Art.Label(g,"请保留此安装程序，日后再次打开即可卸载并还原。",321,365,500,36,13,Art.Dim);
+                }
+            }
+            Art.Line(g,Art.Stroke,1,284,431,860,431);
+        }
+    }
+}

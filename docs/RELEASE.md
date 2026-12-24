@@ -9,20 +9,25 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -B build.py
-.\.venv\Scripts\python.exe -B release.py
-Get-FileHash .\build\*.zip -Algorithm SHA256
+.\.venv\Scripts\python.exe -B release.py build --check
+Get-FileHash .\build\*.zip, .\build\Sublime-Mirage-Setup.exe -Algorithm SHA256
 ```
+
+图形安装器使用 Windows 自带的 .NET Framework 4.x 编译器生成。测试会在构建目录创建独立配置，渲染界面并实际执行两种安装和还原。
+
+The GUI uses the Windows .NET Framework C# compiler. The checks render the installer and exercise both profiles in a temporary data root under the build directory.
 
 ## GitHub
 
 1. 将仓库根目录的源码提交到 GitHub，让 README.md 在首页显示。不要上传本机 Packages/User、会话、备份或许可证文件。
-2. 在 GitHub Releases 新建版本，附上 `Sublime-Mirage-Windows-x64.zip`、`Sublime-Mirage-Source.zip` 和 `SHA256SUMS.txt`。将 Windows 包放在说明第一行。
+2. 在 GitHub Releases 新建版本，附上 `Sublime-Mirage-Setup.exe`、`Sublime-Mirage-Windows-x64.zip`、`Sublime-Mirage-Source.zip` 和 `SHA256SUMS.txt`。首选下载链接指向 EXE。不要发布 GuiChecks.exe。
 3. 变更代码后重新构建。发布前在独立的数据目录里分别测试两种模式、无网络首次启动、分栏与还原、窗口缩放、输入法、诊断设置和卸载。若更新依赖，请同步核对第三方声明。
 
-Commit the source tree with README.md at its root. Exclude local profiles, sessions, backups and editor license files. Attach both archives and the checksum file to a GitHub Release, leading with the Windows bundle. Rebuild after changes. Check both profiles, offline startup, split recovery, resizing, IME input, diagnostics and rollback on a separate profile. Review third-party notices when updating dependencies.
+Commit the source tree with README.md at its root. Exclude local profiles, sessions, backups and editor license files. Attach Sublime-Mirage-Setup.exe, both archives and the checksum file to a GitHub Release. Do not publish GuiChecks.exe. Rebuild after changes. Check both profiles, offline startup, split recovery, resizing, IME input, diagnostics and rollback on a separate profile. Review third-party notices when updating dependencies.
 
 ## 文件结构 / Layout
 
+- `setup/` — 中文图形界面、环境检查与进度 / WinForms GUI, environment checks and progress
 - `mirage.py` — 安装、冲突检测与撤销 / installer, conflict checks and rollback
 - `preset/CompactWindowFrame.py` — 窗口状态和菜单 / frame lifecycle and menu commands
 - `preset/CompactFrameSupport/` — Windows 助手与图片 / Windows helper and textures
