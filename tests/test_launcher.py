@@ -65,6 +65,41 @@ class Launcher(unittest.TestCase):
         with self.assertRaises(ValueError):
             launcher.enable(self.root, self.editor)
 
+    def write_command(self, value):
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, self.key + launcher.OPEN) as key:
+            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, value)
+
+    def test_toggle_restores_repaired_user_command(self):
+        direct = launcher.command(self.editor)
+        self.write_command(direct)
+        with patch.object(launcher, "original", return_value=direct):
+            launcher.enable(self.root, self.editor)
+            self.assertIn("MirageOpen.exe", launcher.current())
+            launcher.disable(self.root)
+        self.assertEqual(launcher.current(), direct)
+
+    def test_moved_profile_releases_only_its_stale_command(self):
+        launcher.enable(self.root, self.editor)
+        moved = self.root.rename(self.root.with_name("Moved"))
+        launcher.disable(moved)
+        self.assertIsNone(launcher.current())
+        self.assertFalse((moved / "MirageLauncher").exists())
+
+    def test_moved_profile_preserves_repair(self):
+        launcher.enable(self.root, self.editor)
+        moved = self.root.rename(self.root.with_name("Moved"))
+        direct = launcher.command(moved / "sublime_text.exe")
+        self.write_command(direct)
+        launcher.disable(moved)
+        self.assertEqual(launcher.current(), direct)
+
+    def test_does_not_override_user_flags(self):
+        original = '"{}" -n "%1"'.format(self.editor)
+        self.write_command(original)
+        with self.assertRaises(ValueError):
+            launcher.enable(self.root, self.editor)
+        self.assertEqual(launcher.current(), original)
+
     def test_refuse_other_editor_or_flags(self):
         for cmd in ('"other.exe" "%1"', '"{}" -n "%1"'.format(self.editor)):
             with patch.object(launcher, "original", return_value=cmd), self.assertRaises(ValueError):

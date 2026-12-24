@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using Microsoft.Win32;
 using MirageSetup;
 
 // Optional integration checks use real HTTPS downloads in a private data root.
@@ -8,6 +9,65 @@ using MirageSetup;
 internal static class BootstrapChecks
 {
     static void Assert(bool value,string name){if(!value)throw new Exception(name);}
+    static string Command(string path){return "\""+path+"\" \"%1\"";}
+    static string Quote(string value){return "\""+value.Replace("\\","\\\\").Replace("\"","\\\"")+"\"";}
+    static void FileOpeningChecks(string temp,string editor)
+    {
+        // Simulate Explorer under an isolated registry key, never the real Classes hive.
+        string key=@"Software\SublimeMirageTest-"+Guid.NewGuid().ToString("N");
+        string missing=Path.Combine(temp,@"old\sublime_text.exe");
+        int notifications=0;
+        var repair=new FileOpening{
+            UserKey=key+@"\command", Extensions=key+@"\extensions",
+            Legacy=Path.Combine(temp,"MirageOpen.exe"),SystemCommand=()=>null,Notify=()=>notifications++
+        };
+        using(var sandbox=Registry.CurrentUser.CreateSubKey(key)){}
+        try{
+            Assert(repair.Offer(editor)==null,"no previous choice");
+            using(var choice=Registry.CurrentUser.CreateSubKey(repair.Extensions+@"\.java\UserChoice"))
+            using(var command=Registry.CurrentUser.CreateSubKey(repair.UserKey)){
+                choice.SetValue("ProgId","Applications\\other.exe");
+                Assert(repair.Offer(editor)==null,"unrelated app");
+                choice.SetValue("ProgId","Applications\\sublime_text.exe");
+                Action offer=repair.Offer(editor);
+                Assert(offer!=null && command.GetValue("")==null,"skip leaves the registry untouched");
+                offer();
+                Assert((string)command.GetValue("")==Command(editor) && notifications==1,"orphaned choice repaired");
+                Assert((string)choice.GetValue("ProgId")=="Applications\\sublime_text.exe","preserve choice");
+                Assert(repair.Offer(editor)==null,"working registration");
+                foreach(string custom in new[]{Command(missing)+" -n",Command(Path.Combine(temp,"other.exe")),
+                    Command(Path.Combine(temp,@"unrelated\MirageOpen.exe"))}){
+                    command.SetValue("",custom);
+                    Assert(repair.Offer(editor)==null,"preserve custom command");
+                }
+                command.SetValue("",Command(missing));
+                offer=repair.Offer(editor);
+                command.SetValue("","updated");
+                bool stopped=false;
+                try{offer();}catch(InvalidOperationException){stopped=true;}
+                Assert(stopped && (string)command.GetValue("")=="updated","concurrent edit");
+                string launcher=Path.Combine(temp,@"old\Data\MirageLauncher\MirageOpen.exe");
+                command.SetValue("",Command(launcher));
+                Assert(repair.Offer(editor)!=null,"missing per-profile launcher");
+                string location=Path.GetDirectoryName(launcher);
+                Directory.CreateDirectory(location);
+                File.WriteAllText(launcher,"placeholder");
+                File.WriteAllText(Path.Combine(location,"state.json"),"{\"before\":"+Quote(Command(missing))+
+                    ",\"command\":"+Quote(Command(launcher))+"}");
+                Assert(repair.Offer(editor)!=null,"existing launcher pointing to a missing editor");
+                command.SetValue("",Command(repair.Legacy));
+                Assert(repair.Offer(editor)!=null,"missing legacy launcher");
+                File.WriteAllText(repair.Legacy,"placeholder");
+                string source=Path.ChangeExtension(repair.Legacy,".cs");
+                File.WriteAllText(source,"    const string Editor = @\""+editor+"\";");
+                Assert(repair.Offer(editor)==null,"working legacy launcher");
+                File.WriteAllText(source,"    const string Editor = @\""+missing+"\";");
+                repair.Offer(editor)();
+                Assert((string)command.GetValue("")==Command(editor) && notifications==2,"legacy editor moved");
+            }
+        }finally{Registry.CurrentUser.DeleteSubKeyTree(key);}
+        Console.WriteLine("File opening checks passed");
+    }
     internal static void Run(string directory)
     {
         string temp=Directory.CreateDirectory(Path.Combine(directory,"fresh-"+Path.GetRandomFileName())).FullName;
@@ -27,6 +87,7 @@ internal static class BootstrapChecks
         });
         string pc=Path.Combine(profile.Root,Bootstrap.ManagerFile);
         Assert(last==100 && File.Exists(profile.Editor),"editor");
+        FileOpeningChecks(temp,profile.Editor);
         Assert(Bootstrap.Matches(pc,Bootstrap.ManagerHash),"Package Control");
         Assert(File.Exists(Path.Combine(profile.Programs,"Sublime Text (Mirage).lnk")),"shortcut");
         Assert(!Bootstrap.Matches(pc,Bootstrap.EditorHash),"negative digest check");

@@ -1,4 +1,4 @@
-"""Optional per-profile launcher. Never set UserChoice or replace an existing user command."""
+"""Optional per-profile launcher. Preserve UserChoice and custom open commands."""
 
 import ctypes as c
 import hashlib
@@ -90,6 +90,7 @@ def build(editor, output):
         folder = Path(tmp)
         source = folder / "MirageOpen.cs"
         icon = folder / "editor.ico"
+        template = template.replace("__MIRAGE_SHA256__", hashlib.sha256(editor.read_bytes()).hexdigest())
         source.write_text(template.replace("__MIRAGE_EDITOR__", str(editor)), encoding="utf-8")
         expected = editor_icon(editor)
         icon.write_bytes(expected)
@@ -130,12 +131,13 @@ def enable(root, editor):
     folder = location(root)
     editor = Path(editor)
     expected = (command(editor).casefold(), (str(editor) + ' "%1"').casefold())
+    user_command = current()
     old = original()
     if (
         not editor.is_absolute()
         or editor.name.lower() != "sublime_text.exe"
         or not editor.is_file()
-        or current() is not None
+        or (user_command is not None and user_command != old)
         or not isinstance(old, str)
         or old.casefold() not in expected
     ):
@@ -147,11 +149,12 @@ def enable(root, editor):
         build(editor, exe)
         record = {
             "before": old,
+            "user_override": user_command is not None,
             "command": command(exe),
             "sha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
         }
         state.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
-        if current() is not None or original() != old:
+        if current() != user_command or original() != old:
             raise ValueError("File association changed")
         with winreg.CreateKey(USER, APP + OPEN) as key:
             winreg.SetValueEx(key, "", 0, winreg.REG_SZ, command(exe))
@@ -165,17 +168,47 @@ def enable(root, editor):
     notify()
 
 
+def command_path(value):
+    suffix = ' "%1"'
+    if not isinstance(value, str) or not value.endswith(suffix):
+        return None
+    raw = value[:-len(suffix)]
+    path = Path(raw.strip('"'))
+    if not path.is_absolute() or raw not in (str(path), '"{}"'.format(path)):
+        return None
+    return path
+
+
+def previous_command(info):
+    # Older states only ever overrode the machine registration. Never put a
+    # stale path or a command with extra arguments back into the registry.
+    before = info.get("before")
+    path = command_path(before)
+    if info.get("user_override") and path and path.name.lower() == "sublime_text.exe" and path.is_file():
+        return before
+    return None
+
+
 def disable(root):
     folder = location(root)
     exe = folder / "MirageOpen.exe"
     state = folder / "state.json"
     info = json.loads(state.read_text(encoding="utf-8"))
-    if info["command"] != command(exe):
-        raise ValueError("Launcher path changed")
-    if current() == command(exe):
+    recorded = info["command"]
+    target = command_path(recorded)
+    if (not target or target.parts[-2:] != ("MirageLauncher", "MirageOpen.exe")
+            or recorded != command(target)):
+        raise ValueError("Invalid launcher record")
+    # A copied profile must not unregister a launcher in the original folder.
+    active = current()
+    if active == command(exe) or (active == recorded and not target.exists()):
+        restore = previous_command(info)
         with winreg.OpenKey(USER, APP + OPEN, 0, winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as key:
-            if winreg.QueryValueEx(key, "")[0] == command(exe):
-                winreg.DeleteValue(key, "")
+            if winreg.QueryValueEx(key, "")[0] == active:
+                if restore is None:
+                    winreg.DeleteValue(key, "")
+                else:
+                    winreg.SetValueEx(key, "", 0, winreg.REG_SZ, restore)
         for suffix in (OPEN, r"\shell\open", r"\shell", ""):
             with winreg.OpenKey(USER, APP + suffix) as key:
                 if winreg.QueryInfoKey(key)[:2] != (0, 0):

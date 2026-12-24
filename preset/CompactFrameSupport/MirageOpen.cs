@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -8,6 +10,35 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("Sublime Mirage file launcher")]
 class MirageOpen {
     const string Editor = @"__MIRAGE_EDITOR__";
+    const string Digest = "__MIRAGE_SHA256__";
+
+    // An alternate path must contain the same editor build the user enabled.
+    static bool SameEditor(string path) {
+        if(!File.Exists(path))return false;
+        using(var input=File.OpenRead(path))
+        using(var sha=SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(input)).Replace("-","")
+                .Equals(Digest,StringComparison.OrdinalIgnoreCase);
+    }
+    static string FindEditor() {
+        var data=Directory.GetParent(Application.StartupPath);
+        if(data!=null && data.Parent!=null && data.Name.Equals("Data",StringComparison.OrdinalIgnoreCase)){
+            string adjacent=Path.Combine(data.Parent.FullName,"sublime_text.exe");
+            if(!adjacent.Equals(Editor,StringComparison.OrdinalIgnoreCase) && SameEditor(adjacent))
+                return adjacent;
+        }
+        if(File.Exists(Editor))return Editor;
+        string record=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Sublime Mirage","portable.txt");
+        if(File.Exists(record)){
+            string folder=File.ReadAllText(record).Trim();
+            if(folder.Length>3 && folder[1]==':' && folder[2]=='\\'){
+                string candidate=Path.Combine(folder,"sublime_text.exe");
+                if(SameEditor(candidate))return candidate;
+            }
+        }
+        throw new FileNotFoundException("找不到原来的 Sublime Text。请重新运行 Sublime Mirage 安装程序，选择当前编辑器的 Data 目录并修复双击打开。");
+    }
     delegate bool Visitor(IntPtr w, IntPtr arg);
     [DllImport("user32.dll")] static extern bool EnumWindows(Visitor visit,IntPtr arg);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out int id);
@@ -82,7 +113,7 @@ class MirageOpen {
         }
         Process child;
         try {
-            child=Process.Start(new ProcessStartInfo(Editor,files) {UseShellExecute=false});
+            child=Process.Start(new ProcessStartInfo(FindEditor(),files) {UseShellExecute=false});
         } catch(Exception ex) {
             MessageBox.Show(ex.Message,"Sublime Mirage",MessageBoxButtons.OK,MessageBoxIcon.Error);
             return 1;

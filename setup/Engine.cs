@@ -70,7 +70,7 @@ namespace MirageSetup
             return null;
         }
 
-        static bool IsEditor(string path)
+        internal static bool IsEditor(string path)
         {
             if(!File.Exists(path))return false;
             var info=FileVersionInfo.GetVersionInfo(path);

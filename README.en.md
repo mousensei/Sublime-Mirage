@@ -71,13 +71,19 @@ With Ayu Mirage active, native title bars stay dark when you split the editor or
 
 The standard **Save Changes?** prompt for a modified file gets a dark background and amber focus highlight. The original dialog handles input and saving. High contrast, unfamiliar layouts or rendering failures leave native controls visible. Open, Save As and other dialogs may still use light backgrounds. The preset leaves Windows personalization, the taskbar, elevation prompts and other apps alone.
 
+## Repair opening files from Explorer
+
+After a move or reinstall, setup can detect a missing Sublime Text command or an obsolete Mirage launcher. Review the editor path and click **修复打开命令** (Repair open command) or **跳过** (Skip). For an existing installation, run the new installer and click **修复双击打开** (Repair opening files) on the restore page without uninstalling first. If the portable folder moved, select its current `Data` directory first.
+
+Repair points the current user's Sublime Text open command directly at the selected editor for all files using that command. Windows default app choices and custom commands are preserved. Restoring the preset keeps the editor and the repaired direct command. For files never associated with Sublime Text, use **Open with** in Explorer.
+
 ## Optional file launcher
 
 Press **Ctrl + Shift + P**, search for **Toggle File Launcher**, and confirm. Run the command again to disable it. Both profiles leave file associations alone by default.
 
 - Requires a standard Windows open command for the current installation of Sublime Text. Custom commands and other editors are left alone. The default app selection stays intact.
 - On opt-in, the Windows .NET Framework compiler builds a launcher locally using the editor’s full set of icon sizes. The tool records the original command under `MirageLauncher` in the data directory and sets a per-user open command. Disabling or uninstalling removes that override while preserving later changes.
-- On a cold start the launcher waits for the compact frame, falling back to the native window after about 2.6 seconds. Direct launches of the original executable and shortcuts bypass the launcher. Disable it before moving the editor or portable data folder.
+- On a cold start the launcher waits for the compact frame, falling back to the native window after about 2.6 seconds. Direct launches and shortcuts bypass the launcher. The launcher checks for the same editor build next to a moved portable profile or, if the original is missing, in the last recorded install. If Windows cannot find the launcher itself, use the repair steps above.
 
 ## Restore or upgrade
 

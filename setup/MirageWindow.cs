@@ -66,6 +66,29 @@ namespace MirageSetup
         }
     }
 
+    internal sealed class RepairPrompt : MirageDialog
+    {
+        readonly string editor;
+        internal RepairPrompt(string path,float scale) : base("Sublime Mirage",538,280,scale)
+        {
+            editor=path;
+            AccessibleName="修复双击打开";
+            AccessibleDescription="将 Sublime Text 的文件打开命令指向 "+path;
+            CancelButton=ButtonAt("back","跳过",280,214,98,42,()=>DialogResult=DialogResult.Cancel);
+            ButtonAt("primary","修复打开命令",390,214,124,42,()=>DialogResult=DialogResult.OK);
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            Art.Init(g,factor);
+            Art.Label(g,"修复双击打开？",24,15,484,40,21,Art.Text,true);
+            Art.Label(g,"原来的 Sublime Text 打开命令已失效。修复后，已关联的文件将使用下面的编辑器打开。",24,57,488,52,14,Art.Dim,false,false,true);
+            Art.Box(g,24,115,490,52,7,Art.Panel,Art.Stroke);
+            Art.Label(g,editor,36,117,465,48,13,Art.Gold,false,false,true,"Segoe UI");
+            Art.Label(g,"保留各类文件的默认应用。跳过不影响使用编辑器。",24,171,490,30,13,Art.Dim);
+        }
+    }
+
     internal sealed class Notice : MirageDialog
     {
         readonly string heading,body;

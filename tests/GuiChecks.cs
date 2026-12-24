@@ -80,6 +80,8 @@ class GuiChecks
         }
         using(var notice=new Notice("安装程序已打开","请切换回原窗口继续操作。",scale))
             DialogPicture(notice,"notice"+suffix);
+        using(var prompt=new RepairPrompt(@"D:\Sublime Text\Sublime Text (Mirage)\sublime_text.exe",scale))
+            DialogPicture(prompt,"repair"+suffix);
     }
     static void Picture(Setup form,string file)
     {
@@ -95,6 +97,7 @@ class GuiChecks
                     (c==form.help && (form.help.Text=="" || form.page==ScreenMode.Help)) ||
                     (c==form.launch && form.page!=ScreenMode.Select) ||
                     (c==form.change && form.page!=ScreenMode.Select && form.page!=ScreenMode.Restore) ||
+                    (c==form.repair && form.page!=ScreenMode.Restore) ||
                     (c==form.back && form.page==ScreenMode.Done);
                 if(!hidden)c.DrawToBitmap(bmp,c.Bounds);
             }

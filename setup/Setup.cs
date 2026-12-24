@@ -9,8 +9,8 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.6.0.0")]
-[assembly:AssemblyFileVersion("1.6.0.0")]
+[assembly:AssemblyVersion("1.6.1.0")]
+[assembly:AssemblyFileVersion("1.6.1.0")]
 
 namespace MirageSetup
 {
@@ -20,7 +20,7 @@ namespace MirageSetup
     {
         readonly Profile profile;
         readonly float scale;
-        internal Choice full,theme,primary,back,change,help,launch;
+        internal Choice full,theme,primary,back,change,help,launch,repair;
         internal ScreenMode page;
         internal bool appearance,restoring,started;
         internal string message="",stage="";
@@ -44,6 +44,7 @@ namespace MirageSetup
             theme=Add("theme","仅外观","紧凑标签栏、彩虹括号和圆角光标，保留原有补全设置",322,198,500,82,()=>Choose(true));
             help=Add("link","","",701,332,121,32,HelpClick);
             change=Add("link","更改目录","",728,376,94,32,ChangeFolder);
+            repair=Add("link","修复双击打开","",678,73,144,30,RepairOpening);
             launch=Add("check","完成后启动 Sublime Text","自动打开编辑器，联网安装插件",319,462,230,41,ToggleLaunch);
             launch.AccessibleRole=AccessibleRole.CheckButton;
             ToggleLaunch();
@@ -106,6 +107,7 @@ namespace MirageSetup
             bool home=page==ScreenMode.Select || page==ScreenMode.Restore;
             full.Visible=theme.Visible=page==ScreenMode.Select;
             change.Visible=home;
+            repair.Visible=page==ScreenMode.Restore && profile.Editor!=null;
             launch.Visible=page==ScreenMode.Select && (profile.Editor!=null || profile.Need==Requirement.Editor);
             help.Visible=home && action!="";
             help.Text=help.AccessibleName=action;
@@ -172,6 +174,30 @@ namespace MirageSetup
             SetPage(ScreenMode.Error);
         }
 
+        // A failed or declined repair must never invalidate a completed install.
+        void RepairOpening()
+        {
+            bool standalone=page==ScreenMode.Restore;
+            string result="";
+            try{
+                var apply=new FileOpening().Offer(profile.Editor);
+                if(apply==null){
+                    if(!standalone)return;
+                    result="未检测到可修复的旧命令。若仍无法打开，请在 Windows 中选择“打开方式”并指定当前 Sublime Text。";
+                }else{
+                    using(var prompt=new RepairPrompt(profile.Editor,scale))
+                        if(prompt.ShowDialog(this)!=DialogResult.OK)return;
+                    apply();
+                    result="已修复 Sublime Text 的双击打开命令。";
+                }
+            }catch(Exception){
+                result="未能修复双击打开。请重新检测，或在 Windows 中选择“打开方式”。";
+            }
+            if(standalone){
+                using(var notice=new Notice("双击打开",result,scale))notice.ShowDialog(this);
+            }else message+=" "+result;
+        }
+
         async void Next()
         {
             if(page==ScreenMode.Progress)return;
@@ -196,6 +222,7 @@ namespace MirageSetup
                     percent=v.Item1;stage=v.Item2;Invalidate();
                 });
                 message=await Task.Run(()=>Bootstrap.Install(profile,mode,(n,t)=>notify.Report(Tuple.Create(n,t))));
+                if(!restoring && profile.Editor!=null)RepairOpening();
                 if(!restoring && autoStart){
                     try{Bootstrap.StartEditor(profile.Editor);started=true;}
                     catch(Exception){message+=" 请手动打开 Sublime Text 完成插件安装。";}

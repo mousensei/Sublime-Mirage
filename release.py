@@ -59,6 +59,7 @@ def compile_setup(out, archive, check=False):
             "/codepage:65001",
             "/optimize+",
             "/r:System.IO.Compression.dll",
+            "/r:System.Runtime.Serialization.dll",
             *options,
             "/win32manifest:" + str(ROOT / "setup/setup.manifest"),
             "/win32icon:" + str(icon),
