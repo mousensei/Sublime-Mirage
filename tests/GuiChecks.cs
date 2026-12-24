@@ -9,6 +9,46 @@ class GuiChecks
 {
     static string Out;
     static void Check(bool value,string note) { if(!value)throw new Exception(note); }
+    static void Frame(MirageWindow window)
+    {
+        Check(window.Handle!=IntPtr.Zero && window.FrameApplied,"Windows rejected title bar colors");
+    }
+    static void DialogPicture(MirageDialog dialog,string name)
+    {
+        Frame(dialog);
+        using(var bmp=new Bitmap(dialog.ClientSize.Width,dialog.ClientSize.Height))
+        using(var g=Graphics.FromImage(bmp)){
+            g.Clear(dialog.BackColor);
+            var paint=dialog.GetType().GetMethod("OnPaint",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            paint.Invoke(dialog,new object[]{new PaintEventArgs(g,dialog.ClientRectangle)});
+            g.ResetTransform();
+            foreach(Control child in dialog.Controls)child.DrawToBitmap(bmp,child.Bounds);
+            bmp.Save(Path.Combine(Out,name+".png"),ImageFormat.Png);
+        }
+    }
+    static void DialogChecks(float scale,string suffix)
+    {
+        var fixture=Directory.CreateDirectory(Path.Combine(Out,"picker")).FullName;
+        foreach(var name in new[]{"Cache","Installed Packages","Lib","Local","Log","Packages","测试目录"})
+            Directory.CreateDirectory(Path.Combine(fixture,name));
+        using(var picker=new DirectoryPicker(fixture,scale)){
+            Check(picker.rows[0].Text=="Cache","first folder");
+            picker.address.Text=@"D:\Sublime Text\Data";
+            DialogPicture(picker,"picker"+suffix);
+            picker.Turn(1);
+            Check(picker.rows[0].Text=="测试目录","paging");
+            picker.address.Text=Path.Combine(fixture,"missing");
+            picker.Confirm();
+            Check(picker.DialogResult==DialogResult.None,"invalid path");
+            picker.Navigate("");
+            Check(picker.rows[0].Text.EndsWith(@":\"),"drives");
+            picker.address.Text="\""+fixture+"\\\"";
+            picker.Confirm();
+            Check(picker.SelectedPath==fixture && picker.DialogResult==DialogResult.OK,"quoted path");
+        }
+        using(var notice=new Notice("安装程序已打开","请切换回原窗口继续操作。",scale))
+            DialogPicture(notice,"notice"+suffix);
+    }
     static void Picture(Setup form,string file)
     {
         // Render the actual client and controls without displaying a window.
@@ -34,8 +74,11 @@ class GuiChecks
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
         Out=args[0];
         Application.EnableVisualStyles();
+        DialogChecks(1f,"");
+        DialogChecks(1.5f,"-large");
         var data=new Profile{Need=Requirement.Ready};
         using(var win=new Setup(data,1f)){
+            Frame(win);
             Picture(win,"installer");
             win.Choose(true);
             data.Need=Requirement.Packages;data.MissingManager=true;win.RefreshStatus();
@@ -49,6 +92,7 @@ class GuiChecks
         data.Installed=false;
         data.Need=Requirement.Editor;data.MissingManager=true;data.Root=Path.Combine(data.PortableDir,"Data");
         using(var win=new Setup(data,1.5f)){
+            Frame(win);
             Check(win.primary.Text=="下载并安装" && win.launch.Selected,"one-click UI");
             Picture(win,"large");
             win.SetPage(ScreenMode.Help);Picture(win,"details");

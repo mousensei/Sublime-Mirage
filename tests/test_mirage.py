@@ -90,7 +90,7 @@ class Install(unittest.TestCase):
         m.uninstall(self.root)
         self.assertEqual(
             m.decode(self.prefs.read_bytes()),
-            dict(url="https://test/a//x", font_size=20, user_added="ok"),
+            {"url": "https://test/a//x", "font_size": 20, "user_added": "ok"},
         )
 
     def test_error_rolls_back(self):
@@ -131,6 +131,34 @@ class Install(unittest.TestCase):
 
 
 class Frame(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_dark_frame_write_only_colors(self):
+        writes = {}
+
+        def record(hwnd, key, value, size):
+            writes[key] = frame.c.cast(value, frame.c.POINTER(frame.wt.DWORD)).contents.value
+            return 0
+
+        saved = {}
+        with (
+            patch.object(frame, "attribute", side_effect=lambda h, k: 0 if k == 20 else None),
+            patch.object(frame.dwm, "DwmSetWindowAttribute", side_effect=record),
+        ):
+            frame.paint_frame(1, saved)
+            self.assertEqual(writes, frame.DARK_FRAME)
+            writes.clear()
+            frame.paint_frame(1, saved, restore=True)
+            self.assertEqual(writes, {34: 0xFFFFFFFF, 35: 0xFFFFFFFF, 36: 0xFFFFFFFF})
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_preserve_newer_theme(self):
+        with (
+            patch.object(frame, "attribute", return_value=0x123456),
+            patch.object(frame.dwm, "DwmSetWindowAttribute") as write,
+        ):
+            frame.paint_frame(1, {35: 0x112233}, restore=True)
+            write.assert_not_called()
+
     def test_caption(self):
         self.assertEqual(frame.menu_label({"command": "copy"}), "Copy")
         self.assertEqual(frame.menu_label({"command": "copy", "caption": "复制"}), "复制")

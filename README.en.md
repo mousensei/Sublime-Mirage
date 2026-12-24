@@ -49,6 +49,14 @@ Ayu Mirage with a compact tab strip, Simplified Chinese menus, matching dark con
 - Six colors cycle independently for each delimiter type. Comments and strings are skipped. Coloring stops above 4,194,304 characters or 50,000 delimiter candidates.
 - If the helper exits unexpectedly, the system frame returns. Toggle compact mode off and on or restart after resolving the issue. Some dynamic third-party items may require native menus.
 
+## Windows light mode
+
+The installer, folder picker and startup notices stay dark in light mode. Select **更改目录** (Change folder), browse or paste a full path, then click **选择此目录** (Select this folder).
+
+With Ayu Mirage active, native title bars stay dark when you split the editor or turn off the compact frame. The preset also requests dark title bars for standard dialogs on Sublime's UI thread. It releases its overrides when you change themes or unload the plugin and suspends them in high contrast mode.
+
+Windows may still draw light content inside Open, Save As and confirmation dialogs. The preset leaves Windows personalization, the taskbar, elevation prompts and other apps alone.
+
 ## Restore or upgrade
 
 Exit Sublime, run **Sublime-Mirage-Setup.exe** again, select the same data directory and click **卸载并还原** (Uninstall and restore). This also works with v1.0.0 backups. Restore before switching profiles, then run setup again.

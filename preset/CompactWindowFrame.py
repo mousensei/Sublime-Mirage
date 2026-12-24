@@ -1,6 +1,7 @@
 """Compact Windows frame for Sublime Text. Native resize borders are retained."""
 
 import json
+import logging
 import os
 import re
 import subprocess
@@ -34,6 +35,7 @@ FRAME_ONLY = 0x0020 | 0x0010 | 0x0004 | 0x0002 | 0x0001
 PREFS = "Preferences.sublime-settings"
 alive = False
 lock = threading.Lock()
+logger = logging.getLogger(__name__)
 
 
 def enabled():
@@ -69,12 +71,135 @@ def change_frame(hwnd, hide):
                 if hide:
                     sublime.set_timeout(lambda: frame_failed(hwnd))
                 return
-        # Match the exposed DWM border to the tab strip during live resizing.
-        try:
-            color = wt.DWORD(0x403329 if hide else 0xFFFFFFFF)
-            c.WinDLL("dwmapi").DwmSetWindowAttribute(wt.HWND(hwnd), 34, c.byref(color), 4)
-        except (OSError, AttributeError):
-            pass
+        colors.wake.set()
+
+
+# Windows 11 COLORREF values are BGR. Explicit colors also work when
+# Windows uses light app mode. Leave system-drawn dialog contents alone.
+DARK_FRAME = {20: 1, 34: 0x403329, 35: 0x30241F, 36: 0xDFE8EB}
+
+
+if sys.platform == "win32":
+    dwm = c.WinDLL("dwmapi")
+    enum_proc = c.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    api.EnumThreadWindows.argtypes = [wt.DWORD, enum_proc, wt.LPARAM]
+
+    class HighContrast(c.Structure):
+        _fields_ = [("size", wt.DWORD), ("flags", wt.DWORD), ("scheme", wt.LPWSTR)]
+
+
+def high_contrast():
+    info = HighContrast()
+    info.size = c.sizeof(info)
+    return not api.SystemParametersInfoW(0x42, info.size, c.byref(info), 0) or bool(info.flags & 1)
+
+
+def window_pid(hwnd):
+    pid = wt.DWORD()
+    api.GetWindowThreadProcessId(wt.HWND(hwnd), c.byref(pid))
+    return pid.value
+
+
+def dialogs(thread, pid):
+    # Some Sublime message boxes have no owner. Inspect only its UI thread.
+    found = []
+    name = c.create_unicode_buffer(64)
+
+    @enum_proc
+    def visit(hwnd, unused):
+        if (
+            api.IsWindowVisible(wt.HWND(hwnd))
+            and api.GetClassNameW(wt.HWND(hwnd), name, len(name))
+            and name.value == "#32770"
+            and window_pid(hwnd) == pid
+        ):
+            found.append(hwnd)
+        return True
+
+    api.EnumThreadWindows(thread, visit, 0)
+    return found
+
+
+def attribute(hwnd, key):
+    value = wt.DWORD()
+    if dwm.DwmGetWindowAttribute(wt.HWND(hwnd), key, c.byref(value), 4) == 0:
+        return value.value
+    return None
+
+
+def paint_frame(hwnd, saved, restore=False):
+    # Some builds accept COLORREF writes but reject reads with E_INVALIDARG.
+    # In that case release the override with DWMWA_COLOR_DEFAULT.
+    for key, color in DARK_FRAME.items():
+        current = attribute(hwnd, key)
+        if restore:
+            if key not in saved or current not in (None, color):
+                continue
+            color = saved[key]
+        elif key not in saved:
+            saved[key] = current if current is not None else (0 if key == 20 else 0xFFFFFFFF)
+        if current != color:
+            dwm.DwmSetWindowAttribute(wt.HWND(hwnd), key, c.byref(wt.DWORD(color)), 4)
+
+
+class FrameColors:
+    """Keep DWM work off Sublime's UI thread, even during modal dialogs."""
+
+    def __init__(self):
+        self.owners = ()
+        self.wake = threading.Event()
+        self.worker = None
+        self.stopping = False
+
+    def track(self, windows):
+        owners = tuple((w.hwnd(), window_pid(w.hwnd())) for w in windows if isinstance(w.hwnd(), int))
+        if owners == self.owners or self.stopping:
+            return
+        self.owners = owners
+        if self.worker is None:
+            self.worker = threading.Thread(target=self.run, daemon=True)
+            self.worker.start()
+        self.wake.set()
+
+    def close(self):
+        self.stopping = True
+        self.wake.set()
+
+    def run(self):
+        saved = {}
+        while True:
+            refresh = self.wake.is_set()
+            self.wake.clear()
+            done = self.stopping
+            owners = () if done else self.owners
+            targets = {}
+            if owners and not high_contrast():
+                threads = {}
+                for hwnd, pid in owners:
+                    if not pid or window_pid(hwnd) != pid:
+                        continue
+                    targets[hwnd] = pid
+                    thread = api.GetWindowThreadProcessId(wt.HWND(hwnd), None)
+                    if thread:
+                        threads[thread] = pid
+                for thread, pid in threads.items():
+                    for popup in dialogs(thread, pid):
+                        targets[popup] = pid
+            for hwnd, pid in list(saved):
+                if targets.get(hwnd) != pid:
+                    original = saved.pop((hwnd, pid))
+                    if window_pid(hwnd) == pid:
+                        paint_frame(hwnd, original, restore=True)
+            for hwnd, pid in targets.items():
+                if refresh or (hwnd, pid) not in saved:
+                    paint_frame(hwnd, saved.setdefault((hwnd, pid), {}))
+            if done:
+                return
+            self.wake.wait(0.25 if owners else None)
+
+
+colors = FrameColors()
+
 
 
 helpers = {}
@@ -195,8 +320,8 @@ def menu_source(resource="Main.sublime-menu"):
     for path in sublime.find_resources(resource):
         try:
             merge(result, sublime.decode_value(sublime.load_resource(path)))
-        except Exception as exc:
-            print("Compact menu:", path, exc)
+        except Exception:
+            logger.exception("Sublime Mirage could not load menu %s", path)
     return result
 
 
@@ -511,9 +636,7 @@ class CompactEditorContextCommand(sublime_plugin.TextCommand):
             tree, commands = context_tree(w, view, location)
             send_popup(w, proc, tree, commands, [location["x"], location["y"]], view)
         except Exception:
-            import traceback
-
-            traceback.print_exc()
+            logger.exception("Sublime Mirage is falling back to the native context menu")
             view.run_command("context_menu", {"event": location, "compact_native": True})
 
     def is_visible(self):
@@ -524,9 +647,7 @@ def offer_menu(window, process):
     try:
         tree, commands = popup_tree(window)
     except Exception:
-        import traceback
-
-        traceback.print_exc()
+        logger.exception("Sublime Mirage is falling back to the command palette")
         tree = [["命令面板…", 1, False]]
         commands = {1: ("show_overlay", {"overlay": "command_palette"})}
     send_popup(window, process, tree, commands)
@@ -644,13 +765,15 @@ def sync():
     global failed
     if not alive or sys.platform != "win32":
         return
+    wins = [w for w in sublime.windows() if w.is_valid() and w.hwnd()]
+    mirage = sublime.load_settings(PREFS).get("theme") == "ayu-mirage.sublime-theme"
+    colors.track(wins if mirage else [])
     if not requested():
         failed = False
         restore()
         return
     if failed:
         return
-    wins = [w for w in sublime.windows() if w.is_valid() and w.hwnd()]
     # Theme settings apply to all windows. Never duplicate the buttons on a split.
     if (
         not wins
@@ -775,5 +898,6 @@ def plugin_unloaded():
     global alive
     alive = False
     if sys.platform == "win32":
+        colors.close()
         sublime.load_settings(PREFS).clear_on_change("mirage_frame")
         restore()

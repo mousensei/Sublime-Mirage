@@ -3,27 +3,23 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.2.0.0")]
-[assembly:AssemblyFileVersion("1.2.0.0")]
+[assembly:AssemblyVersion("1.3.0.0")]
+[assembly:AssemblyFileVersion("1.3.0.0")]
 
 namespace MirageSetup
 {
     internal enum ScreenMode { Select, Restore, Progress, Done, Error, Help }
 
-    internal sealed partial class Setup : Form
+    internal sealed partial class Setup : MirageWindow
     {
-        [DllImport("dwmapi.dll")]
-        static extern int DwmSetWindowAttribute(IntPtr h,int attribute,ref int value,int size);
         readonly Profile profile;
         readonly float scale;
-        readonly ToolTip tips=new ToolTip();
         internal Choice full,theme,primary,back,change,help,launch;
         internal ScreenMode page;
         internal bool appearance,restoring,started;
@@ -59,18 +55,8 @@ namespace MirageSetup
                 if(e.KeyCode==Keys.Escape){GoBack();e.Handled=true;}
             };
             FormClosing+=(s,e)=>{if(page==ScreenMode.Progress && e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
-            FormClosed+=(s,e)=>tips.Dispose();
             Choose(false);
             RefreshStatus();
-        }
-
-        protected override void OnHandleCreated(EventArgs e)
-        {
-            base.OnHandleCreated(e);
-            int dark=1,caption=0x2c1f19,ink=0xdfe8eb;
-            DwmSetWindowAttribute(Handle,20,ref dark,4);
-            DwmSetWindowAttribute(Handle,35,ref caption,4);
-            DwmSetWindowAttribute(Handle,36,ref ink,4);
         }
 
         Choice Add(string kind,string title,string description,int x,int y,int w,int h,Action run)
@@ -110,7 +96,6 @@ namespace MirageSetup
                 case Requirement.Running:status="请保存文件并退出所有 Sublime Text 窗口";action="";break;
                 default:status=profile.Installed?"已找到安装记录和配置备份":"Sublime Text 配置和 Package Control 已就绪";action="";break;
             }
-            tips.SetToolTip(change,profile.Root);
             SetPage(profile.Installed?ScreenMode.Restore:ScreenMode.Select);
         }
 
@@ -153,10 +138,7 @@ namespace MirageSetup
 
         void ChangeFolder()
         {
-            using(var browse=new FolderBrowserDialog()){
-                browse.Description="选择 Sublime Text 数据目录，其中应包含 Packages 文件夹。";
-                browse.SelectedPath=profile.Root;
-                browse.ShowNewFolderButton=false;
+            using(var browse=new DirectoryPicker(profile.Root,scale)){
                 if(browse.ShowDialog(this)==DialogResult.OK){
                     string candidate=browse.SelectedPath;
                     if(File.Exists(Path.Combine(candidate,Bootstrap.EditorFile)))
@@ -225,7 +207,7 @@ namespace MirageSetup
             Application.SetCompatibleTextRenderingDefault(false);
             bool created;
             using(var mutex=new Mutex(true,@"Local\SublimeMirageSetup",out created)){
-                if(!created){MessageBox.Show("安装程序已打开，请切换回原窗口。","Sublime Mirage");return;}
+                if(!created){Notice.Display("安装程序已打开","请切换回原窗口继续操作。");return;}
                 try{
                     var data=new Profile();data.Scan();
                     float dpi;
@@ -233,7 +215,7 @@ namespace MirageSetup
                     var work=Screen.PrimaryScreen.WorkingArea;
                     float scale=Math.Min(dpi,Math.Min((work.Width-32)/860f,(work.Height-85)/536f));
                     Application.Run(new Setup(data,scale));
-                }catch(Exception ex){MessageBox.Show("无法启动安装程序。\n"+ex.Message,"Sublime Mirage");}
+                }catch(Exception ex){Notice.Display("无法启动安装程序",ex.Message);}
             }
         }
     }

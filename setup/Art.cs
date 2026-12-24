@@ -119,7 +119,7 @@ namespace MirageSetup
             Label(g,"Sublime",31,72,245,50,40,Text,true,false,false,"Segoe UI");
             Label(g,"Mirage",31,117,240,52,42,Gold,true,false,false,"Segoe UI");
             Label(g,"Ayu Mirage  ·  中文预设",34,184,242,24,14,Dim);
-            Label(g,"v1.2.0    /    Windows x64",34,485,242,23,13,Dim,false,false,false,"Segoe UI");
+            Label(g,"v1.3.0    /    Windows x64",34,485,242,23,13,Dim,false,false,false,"Segoe UI");
             g.Restore(original);
         }
     }
@@ -147,7 +147,12 @@ namespace MirageSetup
             Art.Init(g,ScaleFactor);
             float w=Width/ScaleFactor,h=Height/ScaleFactor;
             Color edge=Focused && ShowFocusCues ? Art.Blue : Color.Transparent;
-            if(Kind=="check"){
+            if(Kind=="folder"){
+                Art.Box(g,1,1,w-2,h-2,6,Hover?Art.C(0x323949):Art.Panel,edge);
+                Art.Line(g,Art.Gold,1.5f,14,24,14,12,20,12,22,14,30,14,30,24,14,24);
+                Art.Label(g,Text,42,0,w-76,h,14,Art.Text);
+                Art.Line(g,Art.Soft,1.5f,w-22,14,w-18,18,w-22,22);
+            }else if(Kind=="check"){
                 Art.Box(g,4,12,16,16,4,Selected?Art.Gold:Art.Panel,
                     (Hover || edge.A>0)?Art.Blue:Selected?Art.Gold:Art.Soft);
                 if(Selected)Art.Line(g,Art.Panel,1.9f,8,20,11,23,17,17);
