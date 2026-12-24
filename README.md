@@ -4,7 +4,7 @@
   <p><strong>Windows 11 x64 一键打造紧凑 Ayu Mirage 中文版 Sublime Text 4，自动备份、随时还原</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.3-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.7.4-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -65,9 +65,9 @@
 1. 下载并运行 **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**（[查看发布说明与 SHA-256 校验值](https://github.com/mousensei/Sublime-Mirage/releases/latest)）。新电脑无需预先安装 Sublime Text、Package Control 或 Python；若编辑器正在运行，请先保存文件并退出所有窗口。
 2. 选择 **完整同款** 或 **仅外观**。全新安装时可点 **更改位置** 选择磁盘或已有文件夹并填写新文件夹名（例如选 D 盘并保留默认名称，将安装到 `D:\Sublime Text (Mirage)`）。
 3. 核对路径后点击 **下载并安装**（组件齐全时显示 **开始安装**）。
-4. 在「Ayu Mirage 主题已就绪」提示中点击 **启动编辑器**。中文菜单、文件图标与所选语言插件仍需联网下载，短暂显示英文菜单或原生标题栏时请稍候，无需重装。
+4. 在「Ayu Mirage 主题已就绪」提示中点击 **启动编辑器**。如果平时双击文件启动，建议同时勾选 **双击文件时也等紧凑标题栏就绪后再显示窗口**。中文菜单、文件图标与所选语言插件仍需联网下载，首次打开时可能短暂显示英文。
 
-> 以后建议通过开始菜单中的 **Sublime Text (Mirage)** 启动，它会等待紧凑标题栏就绪后再显示窗口。
+> 全新便携安装会为首个空窗口预设隐藏菜单栏、缩略图和状态栏。已有会话保持不变。以后建议通过开始菜单中的 **Sublime Text (Mirage)** 启动，它会等待紧凑标题栏就绪后再显示窗口。
 
 <p align="center">
   <img src="docs/installer.png" alt="Sublime Mirage Ayu Mirage 配色中文安装界面" width="760" />
@@ -114,7 +114,8 @@
 
 - 仅作用于已通过标准命令关联到当前 Sublime Text 的文件，跳过自定义命令及其他编辑器，保留 Windows 默认应用选择。
 - 启用时调用 Windows 自带 .NET Framework 编译器在本机生成启动器，读取本机编辑器的完整多尺寸图标，在数据目录 `MirageLauncher` 中记录原命令并写入当前用户覆盖；停用或卸载时移除覆盖并保留后续更改。
-- 冷启动时等待紧凑标题栏就绪，约 4 秒超时后显示原生窗口；直接运行 `sublime_text.exe` 或旧快捷方式会绕过等待。启动器可随便携目录一起移动并识别同版本编辑器，原程序丢失时也会核对最近安装记录。
+- 开始菜单和可选双击启动器共用同一套冷启动逻辑。紧凑标题栏就绪后立即显示窗口，检测到故障或启动等待达到约 3.8 秒时解除遮挡。电脑负载、编辑器自身启动时间和第三方插件仍会影响实际用时。直接运行 `sublime_text.exe` 或指向它的旧快捷方式会绕过等待。
+- 启动器可随便携目录一起移动并识别同版本编辑器，原程序丢失时也会核对最近安装记录。
 
 ## 规则、边界、撤销与升级
 

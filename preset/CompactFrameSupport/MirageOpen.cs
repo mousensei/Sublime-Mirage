@@ -47,6 +47,10 @@ class MirageOpen {
     [DllImport("user32.dll",SetLastError=true)] static extern int SetWindowLongW(IntPtr w,int field,int value);
     [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr w,uint key,byte alpha,uint flags);
     [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr w,IntPtr rect,IntPtr region,uint flags);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr w,int key,ref int value,int size);
+    const string Ready="SublimeMirage.FrameReady.v1";
+    const int TimeoutMs=3800;
+    const int NoTransitions=3, NonClientRendering=2;
     const string Starting="SublimeMirage.Starting.v1";
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool SetProp(IntPtr w,string name,IntPtr value);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr GetProp(IntPtr w,string name);
@@ -64,42 +68,53 @@ class MirageOpen {
         }
         return IntPtr.Zero;
     }
-    static readonly Stopwatch clock=Stopwatch.StartNew();
-    // Only touch the new process. On a warm launch the forwarding process
-    // exits without ever creating an editor window.
-    static void WaitForFrame(Process child) {
+    // Only the new process can be masked. A warm launch forwards its
+    // arguments and exits without creating a new editor window.
+    static void WaitForFrame(Process child, Stopwatch clock) {
         int pid=child.Id;
         IntPtr w=IntPtr.Zero;
-        do {
-            if(clock.ElapsedMilliseconds>4000) return;
+        while(clock.ElapsedMilliseconds<TimeoutMs) {
             w=FindEditor(pid);
-            if(w==IntPtr.Zero && child.WaitForExit(1))return;
-        } while(w==IntPtr.Zero);
+            if(w!=IntPtr.Zero)break;
+            if(child.WaitForExit(1))return;
+        }
+        if(w==IntPtr.Zero || !Own(w,pid))return;
         int ex=GetWindowLongW(w,ExStyle);
-        if((ex&Layered)!=0) return;
-        if(!SetProp(w,Starting,new IntPtr(1))) return;
+        if((ex&Layered)!=0 || !SetProp(w,Starting,new IntPtr(2)))return;
         try {
+            // DWM can replay the original title bar during its opening
+            // transition even after the editor becomes fully transparent.
+            int disable=1;
+            DwmSetWindowAttribute(w,NoTransitions,ref disable,4);
+            DwmSetWindowAttribute(w,NonClientRendering,ref disable,4);
             SetWindowLongW(w,ExStyle,ex|Layered);
-            if((GetWindowLongW(w,ExStyle)&Layered)==0 || !SetLayeredWindowAttributes(w,0,0,2)) return;
-            long until=clock.ElapsedMilliseconds+4000;
-            while(clock.ElapsedMilliseconds<until && Own(w,pid)) {
-                if(GetProp(w,Starting)==IntPtr.Zero) break;
-                if(IsWindowVisible(w) && (GetWindowLongW(w,-16)&0xC00000)==0 && GetMenu(w)==IntPtr.Zero) {
-                    Thread.Sleep(80);
-                    break;
-                }
-                Thread.Sleep(12);
+            if((GetWindowLongW(w,ExStyle)&Layered)==0 || !SetLayeredWindowAttributes(w,0,0,2))return;
+            while(clock.ElapsedMilliseconds<TimeoutMs && Own(w,pid)) {
+                if(GetProp(w,Starting)==IntPtr.Zero)break;
+                if(GetProp(w,Ready)!=IntPtr.Zero && IsWindowVisible(w) &&
+                    (GetWindowLongW(w,-16)&0xC00000)==0 && GetMenu(w)==IntPtr.Zero)break;
+                Thread.Sleep(5);
             }
         } finally {
-            if(Own(w,pid) && (GetWindowLongW(w,ExStyle)&Layered)!=0) {
-                SetLayeredWindowAttributes(w,0,255,2);
-                SetWindowLongW(w,ExStyle,GetWindowLongW(w,ExStyle)&~Layered);
-                RedrawWindow(w,IntPtr.Zero,IntPtr.Zero,0x405);
+            if(Own(w,pid) && GetProp(w,Starting)!=IntPtr.Zero) {
+                int normal=0;
+                DwmSetWindowAttribute(w,NonClientRendering,ref normal,4);
+                if(GetProp(w,Ready)!=IntPtr.Zero && clock.ElapsedMilliseconds<TimeoutMs)
+                    RedrawWindow(w,IntPtr.Zero,IntPtr.Zero,0x581);
+                int style=GetWindowLongW(w,ExStyle);
+                if((style&Layered)!=0) {
+                    SetLayeredWindowAttributes(w,0,255,2);
+                    SetWindowLongW(w,ExStyle,style&~Layered);
+                }
+                DwmSetWindowAttribute(w,NoTransitions,ref normal,4);
+                RemoveProp(w,Starting);
+                RemoveProp(w,Ready);
+                RedrawWindow(w,IntPtr.Zero,IntPtr.Zero,0x481);
             }
-            if(Own(w,pid)) RemoveProp(w,Starting);
         }
     }
     [STAThread] static int Main(string[] args) {
+        var clock=Stopwatch.StartNew();
         string files="";
         foreach(string arg in args) {
             if(arg.IndexOf('"')>=0) return 2;
@@ -113,7 +128,7 @@ class MirageOpen {
             return 1;
         }
         using(child) {
-            try { WaitForFrame(child); } catch(SystemException) { /* Editor started, leave its normal UI intact. */ }
+            try { WaitForFrame(child,clock); } catch(SystemException) { /* Editor started, leave its normal UI intact. */ }
         }
         return 0;
     }

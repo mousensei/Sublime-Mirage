@@ -33,6 +33,21 @@ with patch.dict(
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")
 class Caret(unittest.TestCase):
+    def test_window_message_wakes_idle_caret(self):
+        surface = caret.Surface()
+        # Use an actual message queue. No focus change or real editor needed.
+        surface.hwnd = caret.create(0, "STATIC", "", 0x80000000, 0, 0, 1, 1, None, None, None, None)
+        self.assertTrue(surface.hwnd)
+        try:
+            surface.wake()
+            # The timeout would return WAIT_TIMEOUT rather than WAIT_OBJECT_0.
+            self.assertEqual(surface.wait(100), 0)
+            message = caret.W.MSG()
+            self.assertTrue(caret.peek(caret.C.byref(message), surface.hwnd, 0, 0, 1))
+            self.assertEqual(message.message, 0)
+        finally:
+            caret.destroy(surface.hwnd)
+
     def test_disabled_caret_stops_worker_and_pending_watch(self):
         prefs = {"mirage_round_end": False}
         view = MagicMock()
@@ -363,8 +378,11 @@ class Install(unittest.TestCase):
 
 
 class Frame(unittest.TestCase):
+    def setUp(self):
+        frame.menu_cache.clear()
+
     def test_menu_reuses_unchanged_resources_and_reloads_translations(self):
-        with patch.object(frame, "sublime") as api:
+        with patch.object(frame, "sublime") as api, patch.object(frame.time, "monotonic", return_value=0) as now:
             api.find_resources.return_value = ["Default", "Localized"]
             sources = {"Default": "Open", "Localized": "打开"}
             api.load_resource.side_effect = sources.__getitem__
@@ -372,10 +390,67 @@ class Frame(unittest.TestCase):
             self.assertEqual(frame.menu_source()[0]["caption"], "打开")
             self.assertEqual(frame.menu_source()[0]["caption"], "打开")
             self.assertEqual(api.decode_value.call_count, 2)
+            self.assertEqual(api.load_resource.call_count, 2)
             sources["Localized"] = "開啟"
+            view = MagicMock()
+            view.file_name.return_value = "Main.sublime-menu"
+            frame.CompactWindowFrameEvents().on_post_save(view)
             self.assertEqual(frame.menu_source()[0]["caption"], "開啟")
             api.find_resources.return_value = ["Default"]
+            now.return_value = 2
             self.assertEqual(frame.menu_source()[0]["caption"], "Open")
+
+    def test_repository_cache_is_short_and_directory_specific(self):
+        with patch.object(frame, "last_repo", None), patch.object(frame.time, "monotonic", return_value=0) as now:
+            with TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / ".git").mkdir()
+                self.assertTrue(frame.in_repository(str(root / "file")))
+                (root / ".git").rmdir()
+                self.assertTrue(frame.in_repository(str(root / "another")))
+                now.return_value = 3
+                self.assertFalse(frame.in_repository(str(root / "another")))
+                (root / ".git").mkdir()
+                self.assertTrue(frame.in_repository(str(root / "subdir" / "file")))
+                self.assertFalse(frame.in_repository(None))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_acknowledge_only_after_frame_is_applied(self):
+        with (
+            patch.object(frame, "api") as api,
+            patch.object(frame, "alive", True),
+            patch.object(frame, "desired", {42: True}),
+            patch.object(frame, "get_style", return_value=frame.CAPTION | frame.RESIZABLE),
+            patch.object(frame, "set_style", return_value=1),
+            patch.object(frame, "update_frame", side_effect=[False, True]),
+        ):
+            api.GetPropW.return_value = 2
+            frame.change_frame(42, True)
+            api.SetPropW.assert_not_called()
+            frame.change_frame(42, True)
+            self.assertEqual(api.SetPropW.call_args.args[1:], (frame.FRAME_READY, 1))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_launcher_recovery_preserves_unrelated_styles(self):
+        with (
+            patch.object(frame, "api") as api,
+            patch.object(frame, "get_style", return_value=0x80080),
+            patch.object(frame, "set_style") as style,
+            patch.object(frame.dwm, "DwmSetWindowAttribute") as dwm,
+        ):
+            api.GetPropW.side_effect = [0, 1, 2]
+            frame.recover_launcher(42)
+            style.assert_not_called()
+            api.RemovePropW.assert_not_called()
+            frame.recover_launcher(42)
+            dwm.assert_not_called()
+            style.assert_called_once_with(42, -20, 0x80)
+            api.RemovePropW.reset_mock()
+            frame.recover_launcher(42)
+            self.assertEqual([call.args[1] for call in dwm.call_args_list], [2, 3])
+            self.assertEqual([call.args[1] for call in api.RemovePropW.call_args_list],
+                             [frame.STARTING, frame.FRAME_READY])
+            self.assertEqual(api.SetLayeredWindowAttributes.call_args.args[1:], (0, 255, 2))
 
     def test_menu_order_and_localized_children(self):
         first = {"id": "file", "children": [{"id": "a", "caption": "Open"}, {"command": "save"}]}

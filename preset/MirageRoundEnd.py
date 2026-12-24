@@ -56,6 +56,8 @@ hide = bind(user, "ShowWindow", I, P, I)
 layer = bind(user, "UpdateLayeredWindow", I, P, P, P, P, P, P, U, P, U)
 peek = bind(user, "PeekMessageW", I, P, P, U, U, U)
 dispatch = bind(user, "DispatchMessageW", C.c_ssize_t, P)
+post = bind(user, "PostMessageW", I, P, U, W.WPARAM, W.LPARAM)
+wait_messages = bind(user, "MsgWaitForMultipleObjectsEx", U, U, P, U, U, U)
 create_dc = bind(gdi, "CreateCompatibleDC", P, P)
 delete_dc = bind(gdi, "DeleteDC", I, P)
 dib = bind(gdi, "CreateDIBSection", P, P, P, U, P, P, U)
@@ -151,7 +153,6 @@ class Surface(threading.Thread):
 
     def __init__(self):
         super().__init__(daemon=True)
-        self.wake = threading.Event()
         self.target = None
         self.ready = False
         self.done = False
@@ -164,7 +165,20 @@ class Surface(threading.Thread):
             if not target or not self.target or self.target[0] != target[0]:
                 self.confirmed = None
             self.target = target
-            self.wake.set()
+            self.wake()
+
+    def wake(self):
+        if self.hwnd:
+            post(self.hwnd, 0, 0, 0)  # WM_NULL wakes the message pump.
+
+    def wait(self, milliseconds):
+        # An owned caret shares input processing with the editor. Sleeping on
+        # a Python event stalls focus changes, including menu open and close.
+        # QS_ALLINPUT and MWMO_INPUTAVAILABLE include pending sent messages.
+        result = wait_messages(0, None, milliseconds, 0x04FF, 4)
+        if result == 0xFFFFFFFF:
+            raise C.WinError(C.get_last_error())
+        return result
 
     def run(self):
         # Per-monitor aware, transparent to hits, non-activating tool window.
@@ -183,15 +197,14 @@ class Surface(threading.Thread):
             msg = W.MSG()
             recheck = 0.0
             while not self.done:
-                self.wake.clear()
                 while peek(C.byref(msg), None, 0, 0, 1):
                     dispatch(C.byref(msg))
                 item = self.target
-                wait = 0.1
+                wait = 100
                 if item and foreground() == item[0]:
                     owner, anchors, height, started = item
                     if self.last is None and get_prop(owner, "SublimeMirage.Starting.v1"):
-                        self.wake.wait(0.012)
+                        self.wait(12)
                         continue
                     # Make it an owned window. An independent popup can end up
                     # behind the foreground editor, even after SetWindowPos.
@@ -236,12 +249,12 @@ class Surface(threading.Thread):
                             self.confirmed = owner
                             sublime.set_timeout(lambda: refresh_active(self))
                         recheck = time.monotonic() + 0.2
-                    wait = 0.016 if elapsed % HALF >= HALF - FADE else 0.032
+                    wait = 16 if elapsed % HALF >= HALF - FADE else 32
                 elif self.last is not None:
                     self.confirmed = None
                     hide(self.hwnd, 0)
                     self.last = None
-                self.wake.wait(wait)
+                self.wait(wait)
         except Exception:
             traceback.print_exc()
         finally:
@@ -250,6 +263,7 @@ class Surface(threading.Thread):
                 canvas.close()
             if self.hwnd:
                 destroy(self.hwnd)
+                self.hwnd = None
 
 
 worker = None
@@ -442,6 +456,6 @@ def stop_worker():
     detach()
     if worker:
         worker.done = True
-        worker.wake.set()
+        worker.wake()
         worker.join(0.4)
         worker = None

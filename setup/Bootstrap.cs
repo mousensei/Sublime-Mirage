@@ -40,7 +40,7 @@ namespace MirageSetup
             Uri uri=new Uri(url);
             for(int redirect=0;redirect<5 && Allowed(uri);redirect++){
                 var request=(HttpWebRequest)WebRequest.Create(uri);
-                request.UserAgent="Sublime-Mirage-Setup/1.7.3";
+                request.UserAgent="Sublime-Mirage-Setup/1.7.4";
                 request.AllowAutoRedirect=false;
                 request.Timeout=30000;
                 request.ReadWriteTimeout=30000;
@@ -212,6 +212,17 @@ namespace MirageSetup
                 plan.StarterHash=null;
                 var note=Engine.Run(root,mode,(n,t)=>progress(offset+(97-offset)*n/100,t),plan);
                 if(fresh){
+                    // Build 4215 creates its native menu before plugins can run.
+                    // Seed only the first, empty window in a new portable install.
+                    if(plan.StarterHash!=null){
+                        string local=Directory.CreateDirectory(Path.Combine(root,"Local")).FullName;
+                        string session=Path.Combine(local,"Session.sublime_session");
+                        if(!File.Exists(session)){
+                            using(var file=new FileStream(session,FileMode.CreateNew,FileAccess.Write))
+                            using(var writer=new StreamWriter(file))
+                                writer.Write(@"{""windows"":[{""menu_visible"":false,""show_minimap"":false,""status_bar_visible"":false}]}");
+                        }
+                    }
                     progress(98,"正在创建开始菜单快捷方式");
                     Directory.Move(stage,folder);
                     stage=null;

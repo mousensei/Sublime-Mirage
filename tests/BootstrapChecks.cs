@@ -100,6 +100,8 @@ internal static class BootstrapChecks
             return (string)shortcut.GetType().InvokeMember("TargetPath",System.Reflection.BindingFlags.GetProperty,null,shortcut,null);
         };
         Assert(target()==profile.Starter,"shortcut waits for the frame");
+        string session=Path.Combine(profile.Root,@"Local\Session.sublime_session");
+        Assert(File.ReadAllText(session).Contains(@"""menu_visible"":false"),"first window skips native menu");
         Assert(!Bootstrap.Matches(pc,Bootstrap.EditorHash),"negative digest check");
         var reopened=new Profile{LocationFile=profile.LocationFile,IsRunning=()=>false};
         reopened.Scan();
@@ -116,9 +118,13 @@ internal static class BootstrapChecks
         string other=Directory.CreateDirectory(Path.Combine(temp,"existing")).FullName;
         var existing=new Profile{Root=other,IsRunning=()=>false,Programs=profile.Programs,
             PortableDir=Path.Combine(temp,"should-not-exist")};
+        string oldSession=Path.Combine(Directory.CreateDirectory(Path.Combine(other,"Local")).FullName,
+            "Session.sublime_session");
+        File.WriteAllText(oldSession,"existing session");
         existing.Evaluate(22621,false,true);
         Assert(existing.Need==Requirement.Packages,"editor exists");
         Bootstrap.Install(existing,"full",(n,t)=>{});
+        Assert(File.ReadAllText(oldSession)=="existing session","preserve existing session");
         Assert(!Directory.Exists(existing.PortableDir),"duplicate editor");
         Assert(Bootstrap.Matches(Path.Combine(other,Bootstrap.ManagerFile),Bootstrap.ManagerHash),"manager only");
         Bootstrap.Install(existing,"uninstall",(n,t)=>{});

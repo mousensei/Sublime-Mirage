@@ -4,7 +4,7 @@
   <p><strong>One-click Windows 11 x64 installer for Sublime Text 4 with a compact Ayu Mirage Chinese preset, automatic backup, and one-click restore</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.3-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.7.4-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -65,9 +65,9 @@
 1. Download and run **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** (Chinese UI; [release notes & SHA-256 checksums](https://github.com/mousensei/Sublime-Mirage/releases/latest)). No prior Sublime Text, Package Control, or Python installation is needed. If Sublime Text is running, save your files and close all windows first.
 2. Select **完整同款** (Full) or **仅外观** (Appearance). For a fresh install, click **更改位置** (Change location), pick a drive or parent folder, enter a new folder name, and click **确认位置** (Confirm) — e.g., drive D with the default name installs to `D:\Sublime Text (Mirage)`.
 3. Verify the target path and click **下载并安装** (Download and install), or **开始安装** (Install) if both components are already present.
-4. Click **启动编辑器** (Launch editor) once the theme is ready. Ayu Mirage is bundled; stay online while Package Control finishes installing Chinese menus, file icons, and selected language adapters (English menus or a native title bar may appear briefly).
+4. Click **启动编辑器** (Launch editor) once the theme is ready. If you open files by double-clicking, select **双击文件时也等紧凑标题栏就绪后再显示窗口** to use the launcher for those files too. Stay online while Package Control installs Chinese menus, file icons, and selected language adapters. Menus may appear in English at first.
 
-> Use the **Sublime Text (Mirage)** Start menu shortcut afterward so the launcher waits for the compact frame before showing the window.
+> Fresh portable installations start with the menu bar, minimap and status bar hidden in the first empty window. Existing sessions are preserved. Use the **Sublime Text (Mirage)** Start menu shortcut afterward so the launcher waits for the compact frame before showing the window.
 
 <p align="center">
   <img src="docs/installer.png" alt="Sublime Mirage installer UI in Ayu Mirage colors" width="760" />
@@ -114,7 +114,8 @@ When setup detects a standard open command for your editor, you can opt in on th
 
 - Applies only to files using a standard Windows open command for the current Sublime Text installation; custom commands, other editors, and default app selections remain untouched.
 - On opt-in, Windows' built-in .NET Framework compiler builds a local launcher embedding your editor's full icon set, stores the original command under `MirageLauncher` in your data directory, and sets a per-user override. Disabling or uninstalling removes the override while preserving later edits.
-- On cold start, the launcher waits for the compact frame and falls back to the native window after ~4 seconds. Running `sublime_text.exe` directly or via old shortcuts bypasses the wait. The launcher tracks the same build if moved alongside a portable profile and checks the last recorded install if the original path is missing.
+- On cold start, the Start menu and optional file launchers reveal the window as soon as the compact frame is ready. They release the window on failure or after about 3.8 seconds. Actual startup time still depends on system load, the editor and third-party plugins. Running `sublime_text.exe` directly or via old shortcuts bypasses the wait.
+- The launcher tracks the same build if moved alongside a portable profile and checks the last recorded install if the original path is missing.
 
 ## Rules, Boundaries, Restore & Upgrade
 

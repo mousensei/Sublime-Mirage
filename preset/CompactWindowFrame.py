@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import sublime
@@ -33,6 +34,8 @@ GWL_STYLE = -16
 # SWP_FRAMECHANGED | NOACTIVATE | NOZORDER | NOMOVE | NOSIZE
 FRAME_ONLY = 0x0020 | 0x0010 | 0x0004 | 0x0002 | 0x0001
 PREFS = "Preferences.sublime-settings"
+STARTING = "SublimeMirage.Starting.v1"
+FRAME_READY = "SublimeMirage.FrameReady.v1"
 alive = False
 lock = threading.Lock()
 logger = logging.getLogger(__name__)
@@ -71,6 +74,11 @@ def change_frame(hwnd, hide):
                 if hide:
                     sublime.set_timeout(lambda: frame_failed(hwnd))
                 return
+        window = wt.HWND(hwnd)
+        if hide and api.GetPropW(window, STARTING) == 2:
+            # sync() already confirmed the controls process. Signal only once
+            # the editor has handled SWP_FRAMECHANGED on its own UI thread.
+            api.SetPropW(window, FRAME_READY, 1)
         colors.wake.set()
 
 
@@ -304,6 +312,11 @@ menu_cache = {}
 
 
 def menu_source(resource="Main.sublime-menu"):
+    cached = menu_cache.get(resource)
+    now = time.monotonic()
+    if cached and now < cached[2]:
+        return cached[1]
+
     # Merge contribution points in package order, including localized overrides.
     def merge(dest, entries):
         by_id = {item["id"]: item for item in dest if item.get("id")}
@@ -329,8 +342,8 @@ def menu_source(resource="Main.sublime-menu"):
             sources.append((path, sublime.load_resource(path)))
         except Exception:
             logger.exception("Sublime Mirage could not load menu %s", path)
-    cached = menu_cache.get(resource)
     if cached and cached[0] == sources:
+        menu_cache[resource] = (sources, cached[1], now + 1)
         return cached[1]
     result = []
     for path, text in sources:
@@ -338,7 +351,7 @@ def menu_source(resource="Main.sublime-menu"):
             merge(result, sublime.decode_value(text))
         except Exception:
             logger.exception("Sublime Mirage could not parse menu %s", path)
-    menu_cache[resource] = (sources, result)
+    menu_cache[resource] = (sources, result, now + 1)
     return result
 
 
@@ -351,6 +364,7 @@ def popup_tree(window):
         "open_recent_folder": sublime.folder_history(),
         "open_recent_project_or_workspace": sublime.project_history(),
     }
+    marks = builds = None
 
     def leaf(label, name, args, marked=False):
         index = len(commands) + 1
@@ -381,6 +395,7 @@ def popup_tree(window):
         return items
 
     def build(entries):
+        nonlocal marks, builds
         rows = []
         for entry in entries:
             caption = menu_label(entry)
@@ -407,12 +422,14 @@ def popup_tree(window):
                 caption = tab.name() or os.path.basename(tab.file_name() or "") or "未命名"
                 checked = tab == view
             elif name == "select_bookmark" and view:
-                marks = view.get_regions("bookmarks")
+                if marks is None:
+                    marks = view.get_regions("bookmarks")
                 if not 0 <= index < len(marks):
                     continue
                 caption = "第 %s 行" % (view.rowcol(marks[index].begin())[0] + 1)
             elif name == "set_build_system" and index >= 0:
-                builds = (window.project_data() or {}).get("build_systems", [])
+                if builds is None:
+                    builds = (window.project_data() or {}).get("build_systems", [])
                 if index >= len(builds):
                     continue
                 caption = builds[index].get("name", "")
@@ -446,6 +463,22 @@ def popup_tree(window):
     return build(menu_source()), commands
 
 
+last_repo = None
+
+
+def in_repository(path):
+    global last_repo
+    if not path:
+        return False
+    directory = Path(path).parent
+    now = time.monotonic()
+    if last_repo and last_repo[0] == directory and now < last_repo[1]:
+        return last_repo[2]
+    found = any((d / ".git").exists() for d in Path(path).parents)
+    last_repo = (directory, now + 2, found)
+    return found
+
+
 def context_tree(window, view, event):
     commands = {}
     path = view.file_name()
@@ -454,7 +487,7 @@ def context_tree(window, view, event):
     is_url = bool(re.search(r"(?:https?|ftp)://", line))
     synt = view.syntax()
     web = bool(synt and ("html" in synt.scope or "xml" in synt.scope))
-    repo = bool(path and any((d / ".git").exists() for d in Path(path).parents))
+    repo = None
     shortcuts = {
         "cut": "Ctrl+X",
         "copy": "Ctrl+C",
@@ -465,6 +498,7 @@ def context_tree(window, view, event):
     translations = {"diff_changes": "查看未保存的更改…", "lsp_format": "格式化代码"}
 
     def build(nodes):
+        nonlocal repo
         rows = []
         for entry in nodes:
             label = menu_label(entry)
@@ -484,6 +518,8 @@ def context_tree(window, view, event):
                 continue
             if cmd == "open_in_browser" and not web:
                 continue
+            if repo is None and (cmd.startswith("sublime_merge_") or cmd in ("revert_hunk", "toggle_inline_diff")):
+                repo = in_repository(path)
             if cmd.startswith("sublime_merge_") and not repo:
                 continue
             if cmd == "force_reopen_as" and not (
@@ -617,7 +653,7 @@ class CompactTabPopupCommand(sublime_plugin.WindowCommand):
 
         # Post, never send synchronously while the editor is building the popup.
         if api.PostMessageW(hwnd, 0x001F, 0, 0):
-            sublime.set_timeout(show, 12)
+            sublime.set_timeout(show)
         return False
 
     def run(self, group=-1, index=-1):
@@ -770,6 +806,9 @@ def restore():
     for wid in list(helpers):
         stop(wid)
     for w in sublime.windows():
+        hwnd = w.hwnd()
+        if isinstance(hwnd, int) and hwnd and api.GetPropW(wt.HWND(hwnd), STARTING):
+            sublime.set_timeout_async(lambda h=hwnd: recover_launcher(h))
         if w.id() in previous:
             native(w, False)
 
@@ -845,14 +884,20 @@ def finish_install():
 
 
 def recover_launcher(hwnd):
-    # A terminated launcher must not leave its editor transparent.
+    # Recover both older launchers (1) and the DWM-aware launcher (2).
     window = wt.HWND(hwnd)
-    if api.GetPropW(window, "SublimeMirage.Starting.v1"):
-        flags = get_style(hwnd, -20)
-        if flags & 0x80000:
-            api.SetLayeredWindowAttributes(window, 0, 255, 2)
-            set_style(hwnd, -20, flags & ~0x80000)
-        api.RemovePropW(window, "SublimeMirage.Starting.v1")
+    mode = api.GetPropW(window, STARTING)
+    if mode not in (1, 2):
+        return
+    if mode == 2:
+        for key in (2, 3):
+            dwm.DwmSetWindowAttribute(window, key, c.byref(wt.DWORD(0)), 4)
+    flags = get_style(hwnd, -20)
+    if flags & 0x80000:
+        api.SetLayeredWindowAttributes(window, 0, 255, 2)
+        set_style(hwnd, -20, flags & ~0x80000)
+    api.RemovePropW(window, STARTING)
+    api.RemovePropW(window, FRAME_READY)
 
 
 def observe():
@@ -901,6 +946,10 @@ def apply_window_defaults(window):
 
 
 class CompactWindowFrameEvents(sublime_plugin.EventListener):
+    def on_post_save(self, view):
+        if (view.file_name() or "").endswith(".sublime-menu"):
+            menu_cache.clear()
+
     def on_text_command(self, view, command_name, args):
         if command_name != "context_menu" or not args or not enabled():
             return
@@ -965,9 +1014,9 @@ def plugin_loaded():
     for w in sublime.windows():
         apply_window_defaults(w)
         handle = w.hwnd()
-        if handle and api.GetPropW(wt.HWND(handle), "SublimeMirage.Starting.v1"):
+        if handle and api.GetPropW(wt.HWND(handle), STARTING):
             # A user who switched themes or restored the native frame need not wait.
-            delay = 4600 if requested() and w.num_groups() == 1 else 0
+            delay = 3900 if requested() and w.num_groups() == 1 else 0
             sublime.set_timeout_async(lambda h=handle: recover_launcher(h), delay)
     sublime.set_timeout(observe)
 
