@@ -81,8 +81,8 @@ class MirageOpen {
         }
     }
 
-    // Don't ask Explorer to animate a button while the editor is still
-    // loading plugins and replacing its temporary icons.
+    // Start Explorer's animation under the cover, once both theme icons are installed.
+    const string IconsReady="SublimeMirage.IconsReady.v1";
     const int Layered=0x80000, ToolWindow=0x80, AppWindow=0x40000, ExStyle=-20;
     const string DeferredTab="SublimeMirage.DeferredTab.v1";
     [ComImport,Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
@@ -94,7 +94,7 @@ class MirageOpen {
     }
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w,IntPtr after,int x,int y,int width,int height,uint flags);
     static void ShowTaskbarButton(IntPtr w,int pid) {
-        if(!IsWindowVisible(w))return; // The next normal show creates the button.
+        if(!Own(w,pid) || !IsWindowVisible(w))return; // The next normal show creates the button.
         try {
             var taskbar=(ITaskbarList)new TaskbarList();
             taskbar.HrInit();
@@ -141,7 +141,7 @@ class MirageOpen {
         if(w==IntPtr.Zero || !Own(w,pid))return;
         int ex=GetWindowLongW(w,ExStyle);
         if((ex&Layered)!=0 || !SetProp(w,Starting,new IntPtr(2)))return;
-        bool deferred=false;
+        bool deferred=false, published=false;
         try {
             // DWM can replay the original title bar during its opening
             // transition even after the editor becomes fully transparent.
@@ -158,6 +158,18 @@ class MirageOpen {
             if(coverThread==null)PrepareCover(clock);
             while(clock.ElapsedMilliseconds<TimeoutMs && Own(w,pid)) {
                 if(GetProp(w,Starting)==IntPtr.Zero)break;
+                if(deferred && !published && GetProp(w,IconsReady)!=IntPtr.Zero && IsWindowVisible(w)) {
+                    int current=GetWindowLongW(w,ExStyle);
+                    SetWindowLongW(w,ExStyle,current&~ToolWindow);
+                    if((GetWindowLongW(w,ExStyle)&ToolWindow)==0) {
+                        // Explorer's COM call must not hold up the first frame or its timeout.
+                        var shell=new Thread(()=>ShowTaskbarButton(w,pid));
+                        shell.SetApartmentState(ApartmentState.STA);
+                        shell.Start();
+                        published=true;
+                        RemoveProp(w,DeferredTab);
+                    }
+                }
                 // 1 = native caption removed, 2 = controls positioned and painted.
                 if(GetProp(w,Ready)==new IntPtr(2) && IsWindowVisible(w) &&
                     (GetWindowLongW(w,-16)&0xC00000)==0 && GetMenu(w)==IntPtr.Zero)break;
@@ -172,13 +184,13 @@ class MirageOpen {
                     RedrawWindow(w,IntPtr.Zero,IntPtr.Zero,0x581);
                 int style=GetWindowLongW(w,ExStyle);
                 if((style&Layered)!=0)SetLayeredWindowAttributes(w,0,255,2);
-                SetWindowLongW(w,ExStyle,style&~(Layered|(deferred?ToolWindow:0)));
+                SetWindowLongW(w,ExStyle,style&~(Layered|(deferred&&!published?ToolWindow:0)));
                 DwmSetWindowAttribute(w,NoTransitions,ref normal,4);
                 RemoveProp(w,Starting);
                 RemoveProp(w,Ready);
                 RedrawWindow(w,IntPtr.Zero,IntPtr.Zero,0x481);
                 if(clock.ElapsedMilliseconds<TimeoutMs)DwmFlush();
-                if(deferred && RemoveProp(w,DeferredTab)!=IntPtr.Zero) {
+                if(deferred && !published && RemoveProp(w,DeferredTab)!=IntPtr.Zero) {
                     Interlocked.Exchange(ref coverTarget,new IntPtr(-1));
                     ShowTaskbarButton(w,pid);
                 }

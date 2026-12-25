@@ -1,7 +1,8 @@
-"""Paint only the Ayu Mirage Save Changes client area. Native controls own all input."""
+"""Dark client surfaces for standard save and message dialogs. Native controls own all input."""
 
 import sys
 import threading
+import time
 import traceback
 import sublime
 import sublime_plugin
@@ -23,7 +24,6 @@ if sys.platform == "win32":
         gdi.CreateCompatibleDC,
         gdi.CreateDIBSection,
         gdi.SelectObject,
-        gdi.CreateRoundRectRgn,
         gdi.CreateSolidBrush,
         gdi.CreateFontW,
         gdi.GetStockObject,
@@ -56,11 +56,13 @@ def label(hwnd):
     return buf.value
 
 
-def rect(hwnd, origin):
+def rect(hwnd, parent):
     r = W.RECT()
-    if not ui.GetWindowRect(hwnd, ref(r)):
+    if not ui.GetClientRect(hwnd, ref(r)):
         raise OSError("Missing control")
-    return r.left - origin.x, r.top - origin.y, r.right - origin.x, r.bottom - origin.y
+    # Use dialog coordinates throughout, even during a modal move loop.
+    ui.MapWindowPoints(hwnd, parent, ref(r), 2)
+    return r.left, r.top, r.right, r.bottom
 
 
 def high_contrast():
@@ -72,7 +74,7 @@ def rgb(value):
     return ((value & 255) << 16) | (value & 0xFF00) | (value >> 16)
 
 
-def draw(layer, pos, size, dpi, body, icon, buttons):
+def draw(layer, size, dpi, body, icon, buttons):
     dc = P(gdi.CreateCompatibleDC(None))
     header = (I * 10)(40, size.cx, -size.cy, (32 << 16) | 1)
     ptr = P()
@@ -117,9 +119,10 @@ def draw(layer, pos, size, dpi, body, icon, buttons):
             fill((0, 0, width, height), 0x242937)
             fill((0, footer, width, height), 0x1F2430)
             fill((0, footer, width, footer + 1), 0x343D50)
-            (l, t, r, b), handle = icon
-            if not ui.DrawIconEx(dc, l, t, P(handle), r - l, b - t, 0, None, 3):
-                raise OSError("Missing icon")
+            if icon:
+                (l, t, r, b), handle = icon
+                if not ui.DrawIconEx(dc, l, t, P(handle), r - l, b - t, 0, None, 3):
+                    raise OSError("Missing icon")
             gdi.SelectObject(dc, font("Segoe UI"))
             (l, t, r, b), value = body
             flags = 0x800 | 0x10  # DT_NOPREFIX | DT_WORDBREAK
@@ -133,7 +136,8 @@ def draw(layer, pos, size, dpi, body, icon, buttons):
             for box, value, state, hover, default in buttons:
                 l, t, r, b = box
                 down, focused = state & 4, state & 8
-                accent = default or focused
+                # Windows briefly clears BS_DEFPUSHBUTTON as a button takes focus.
+                accent = len(buttons) == 1 or default or focused or down
                 edge = 0xFFCC66 if accent else 0x62718A if hover else 0x424D63
                 face = (
                     (0xDEAB50 if down else 0xFFDB8F if hover else 0xFFCC66)
@@ -145,7 +149,7 @@ def draw(layer, pos, size, dpi, body, icon, buttons):
                 text(value, box, 0x1F2430 if accent else 0xE2E8F2, 0x25)
         blend = (C.c_ubyte * 4)(0, 0, 255, 0)
         if not ui.UpdateLayeredWindow(
-            layer, None, ref(pos), ref(size), dc, ref(W.POINT()), 0, ref(blend), 2
+            layer, None, ref(W.POINT()), ref(size), dc, ref(W.POINT()), 0, ref(blend), 2
         ):
             raise OSError("Cannot display surface")
     finally:
@@ -163,24 +167,31 @@ def identify(hwnd, pid, visible=True):
     if buf.value != "#32770":
         return False
     ui.GetWindowTextW(hwnd, buf, len(buf))
-    return buf.value == "Save Changes?"
+    return buf.value in ("Save Changes?", "Sublime Text")
 
 
-def controls(hwnd):
+def controls(hwnd, layer):
     found = {}
     child = P(ui.GetWindow(hwnd, 5))
     buf = C.create_unicode_buffer(64)
     while child:
-        if ui.IsWindowVisible(child):
+        # IsWindowVisible also checks the parent, which is hidden during creation.
+        if child.value != layer.value and ui.GetWindowLongW(child, -16) & 0x10000000:
             key = ui.GetDlgCtrlID(child) & 0xFFFF
             ui.GetClassNameW(child, buf, len(buf))
-            if key in found or buf.value != ("Button" if key in (6, 7, 2) else "Static"):
+            if key in found or buf.value != ("Button" if key in (1, 2, 6, 7) else "Static"):
                 raise ValueError("Unknown dialog layout")
             found[key] = child
         child = P(ui.GetWindow(child, 2))
-    if set(found) != {6, 7, 2, 20, 65535}:
-        raise ValueError("Not a standard save question")
-    return found
+    ui.GetWindowTextW(hwnd, buf, len(buf))
+    if buf.value == "Save Changes?" and set(found) == {6, 7, 2, 20, 65535}:
+        return found, (6, 7, 2)
+    # Windows can assign IDCANCEL to the sole OK button of a message box.
+    if buf.value == "Sublime Text" and 65535 in found:
+        ids = set(found) - {20, 65535}
+        if ids in ({1}, {2}):
+            return found, tuple(ids)
+    raise ValueError("Unsupported dialog layout")
 
 
 class Painter(threading.Thread):
@@ -190,9 +201,12 @@ class Painter(threading.Thread):
         self.stop = threading.Event()
         self.pending = None
         self.current = None
+        self.spare = None
+        self.retired = []
 
     def pump(self, delay):
-        ui.MsgWaitForMultipleObjects(0, None, 0, delay, 0x4FF)
+        # MWMO_INPUTAVAILABLE also wakes for input seen by a nested Win32 call.
+        ui.MsgWaitForMultipleObjectsEx(0, None, delay, 0x4FF, 4)
         msg = W.MSG()
         while ui.PeekMessageW(ref(msg), None, 0, 0, 1):
             ui.DispatchMessageW(ref(msg))
@@ -202,18 +216,22 @@ class Painter(threading.Thread):
 
         @Event
         def shown(hook, event, hwnd, obj, child, thread, stamp):
-            if obj or child or event == 0x8001 or hwnd == self.current:
+            if obj or child or event not in (0x8000, 0x8002) or hwnd == self.current:
                 return
             if identify(P(hwnd), self.pid, False):
                 self.pending = P(hwnd)
 
-        # Out-of-process creation and show notifications limited to this Sublime process.
-        hook = P(ui.SetWinEventHook(0x8000, 0x8002, None, shown, self.pid, 0, 0))
+        # Include HIDE to wake the message loop as soon as EndDialog starts.
+        hook = P(ui.SetWinEventHook(0x8000, 0x8003, None, shown, self.pid, 0, 0))
         if not hook:
             return
         try:
             while not self.stop.is_set():
-                self.pump(350)
+                # A second dialog can arrive while the first one's messages drain.
+                if not self.pending:
+                    if not self.spare:
+                        self.spare = self.new_layer()
+                    self.pump(350)
                 if self.pending:
                     hwnd, self.pending = self.pending, None
                     try:
@@ -225,102 +243,131 @@ class Painter(threading.Thread):
                         traceback.print_exc()
                     finally:
                         self.current = None
+                else:
+                    self.cleanup()
         finally:
             ui.UnhookWinEvent(hook)
+            self.cleanup()
+            if self.spare:
+                ui.DestroyWindow(self.spare)
+
+    def cleanup(self):
+        while self.retired:
+            layer = self.retired.pop()
+            if ui.IsWindow(layer):
+                ui.DestroyWindow(layer)
+
+    @staticmethod
+    def new_layer():
+        # Sublime's plugin host rejects WS_EX_LAYERED at child creation.
+        # Prepare one invisible surface while idle, then attach it before showing.
+        # NOACTIVATE | LAYERED | TRANSPARENT | NOPARENTNOTIFY keeps input native.
+        return P(
+            ui.CreateWindowExW(0x08080024, "STATIC", "", 0x80000000, 0, 0, 1, 1, None, None, None, None)
+        )
 
     def paint(self, hwnd):
         if high_contrast() or not identify(hwnd, self.pid, False):
             return
-        # NOACTIVATE | LAYERED | TOOLWINDOW | TRANSPARENT, owned by this dialog.
-        layer = P(
-            ui.CreateWindowExW(0x080800A0, "STATIC", "", 0x80000000, 0, 0, 1, 1, hwnd, None, None, None)
-        )
+        # Set the caption colors and suppress native transitions before the first show.
+        for key, color in ((3, 1), (20, 1), (35, 0x30241F), (36, 0xDFE8EB), (34, 0x403329)):
+            dwm.DwmSetWindowAttribute(hwnd, key, ref(U(color)), 4)
+        layer, self.spare = self.spare or self.new_layer(), None
         if not layer:
             return
         try:
+            # As a WS_CHILD the surface moves with the dialog in the same frame.
+            if not ui.SetWindowLongW(layer, -16, 0x40000000):
+                return
+            ui.SetParent(layer, hwnd)
+            if not ui.IsChild(hwnd, layer):
+                return
             # Cover the native white client while Windows creates its child controls.
-            pos, rc = W.POINT(), W.RECT()
-            if not ui.GetClientRect(hwnd, ref(rc)) or not ui.ClientToScreen(hwnd, ref(pos)):
+            rc = W.RECT()
+            if not ui.GetClientRect(hwnd, ref(rc)):
                 return
             if rc.right < 100 or rc.bottom < 50:
                 return
-            # Disable the native fade only on this prompt. Otherwise the white
-            # content can animate in front of the painted client area.
-            dwm.DwmSetWindowAttribute(hwnd, 3, ref(U(1)), 4)
-            diameter = round(10 * ui.GetDpiForWindow(hwnd) / 96)
-            region = P(
-                gdi.CreateRoundRectRgn(0, -diameter, rc.right + 1, rc.bottom + 1, diameter, diameter)
-            )
-            if region and not ui.SetWindowRgn(layer, region, False):
-                gdi.DeleteObject(region)
-            draw(layer, pos, W.SIZE(rc.right, rc.bottom), ui.GetDpiForWindow(hwnd), None, None, [])
+            draw(layer, W.SIZE(rc.right, rc.bottom), ui.GetDpiForWindow(hwnd), None, None, [])
             if not ui.SetWindowPos(layer, None, 0, 0, 0, 0, 0x253):
                 return
-            for _ in range(75):
-                if ui.IsWindowVisible(hwnd):
-                    break
-                if not ui.IsWindow(hwnd) or self.stop.is_set():
+            # Native message boxes create the body and buttons before showing.
+            # Render as soon as that layout exists, without waiting for activation.
+            deadline = time.monotonic() + 0.375
+            while not ui.IsWindowVisible(hwnd):
+                if self.stop.is_set() or not ui.IsWindow(hwnd) or time.monotonic() >= deadline:
                     return
-                self.pump(5)
-            if not identify(hwnd, self.pid):
+                body = P(ui.GetDlgItem(hwnd, 65535))
+                if body and ui.GetWindowLongW(body, -16) & 0x10000000:
+                    break
+                self.pump(3)
+            if not identify(hwnd, self.pid, False):
                 return
-            kids = controls(hwnd)
-            labels = {i: label(kids[i]) for i in (65535, 6, 7, 2)}
-            if not labels[65535].endswith("has been modified, save changes?"):
+            kids, actions = controls(hwnd, layer)
+            labels = {i: label(kids[i]) for i in (65535, *actions)}
+            if 6 in actions and not labels[65535].endswith("has been modified, save changes?"):
                 return
-            icon = message(kids[20], 0x171)
-            if not icon:
+            icon = message(kids[20], 0x171) if 20 in kids else None
+            if 20 in kids and not icon:
                 return
-            for key, color in ((20, 1), (35, 0x30241F), (36, 0xDFE8EB), (34, 0x403329)):
-                dwm.DwmSetWindowAttribute(hwnd, key, ref(U(color)), 4)
-            previous = last_xy = None
-            while not self.stop.is_set() and identify(hwnd, self.pid) and ui.IsWindow(layer):
-                client, pos, mouse = W.RECT(), W.POINT(), W.POINT()
-                if not ui.GetClientRect(hwnd, ref(client)) or not ui.ClientToScreen(hwnd, ref(pos)):
+            previous = layout = None
+            primary = 2 if ui.GetSystemMetrics(23) else 1  # SM_SWAPBUTTON
+            while not self.stop.is_set() and identify(hwnd, self.pid, previous is not None) and ui.IsWindow(layer):
+                client, mouse = W.RECT(), W.POINT()
+                if not ui.GetClientRect(hwnd, ref(client)):
                     return
                 size = W.SIZE(client.right, client.bottom)
                 dpi = ui.GetDpiForWindow(hwnd)
+                # Do not remeasure each control at a different point in a drag.
+                if layout != (dpi, size.cx, size.cy):
+                    boxes = {i: rect(child, hwnd) for i, child in kids.items()}
+                    layout = (dpi, size.cx, size.cy)
                 ui.GetCursorPos(ref(mouse))
-                x, y = mouse.x - pos.x, mouse.y - pos.y
+                ui.ScreenToClient(hwnd, ref(mouse))
                 buttons = []
-                for i in (6, 7, 2):
+                for i in actions:
                     btn = kids[i]
                     if not ui.IsWindowEnabled(btn):
                         return
-                    box = rect(btn, pos)
+                    box = boxes[i]
                     l, t, r, b = box
-                    buttons.append(
-                        (
-                            box,
-                            labels[i],
-                            message(btn, 0xF2),
-                            l <= x < r and t <= y < b,
-                            (ui.GetWindowLongW(btn, -16) & 15) == 1,
-                        )
-                    )
-                state = (dpi, size.cx, size.cy, buttons)
+                    hover = l <= mouse.x < r and t <= mouse.y < b
+                    flags = message(btn, 0xF2) & 12  # BM_GETSTATE: pushed and focused
+                    default = (ui.GetWindowLongW(btn, -16) & 15) == 1
+                    # Focus may move before BM_SETSTATE. Skip the bright hover
+                    # frame in between, leaving actual input to the native button.
+                    if hover and ui.GetAsyncKeyState(primary) & 0x8000:
+                        flags |= 4
+                    buttons.append((box, labels[i], flags, hover, default))
+                state = (layout, buttons)
                 if state != previous:
                     draw(
                         layer,
-                        pos,
                         size,
                         dpi,
-                        (rect(kids[65535], pos), labels[65535]),
-                        (rect(kids[20], pos), icon),
+                        (boxes[65535], labels[65535]),
+                        (boxes[20], icon) if icon else None,
                         buttons,
                     )
-                    # Restore owned-window ordering after the native dialog opens.
-                    # Never raise an inactive editor above other applications.
-                    if previous is None and ui.GetForegroundWindow() == hwnd.value:
+                    # New native controls may have been created above the surface.
+                    if previous is None:
                         ui.SetWindowPos(layer, None, 0, 0, 0, 0, 0x53)
+                        while not ui.IsWindowVisible(hwnd):
+                            if self.stop.is_set() or not ui.IsWindow(hwnd) or time.monotonic() >= deadline:
+                                return
+                            self.pump(5)
                     previous = state
-                elif (pos.x, pos.y) != last_xy:
-                    ui.SetWindowPos(layer, None, pos.x, pos.y, 0, 0, 0x15)
-                last_xy = (pos.x, pos.y)
-                self.pump(16)
+                if not ui.IsWindowVisible(hwnd):
+                    return
+                self.pump(8)
         finally:
             if ui.IsWindow(layer):
-                ui.DestroyWindow(layer)
+                # DestroyWindow can block on the editor's EndDialog. Keep the
+                # hidden child until the next idle turn so a new prompt wins.
+                if self.current and not ui.IsWindowVisible(hwnd):
+                    self.retired.append(layer)
+                else:
+                    ui.DestroyWindow(layer)
 
 
 def sync():

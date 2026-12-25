@@ -4,7 +4,7 @@
   <p><strong>One-click Windows 11 x64 installer for Sublime Text 4 with a compact Ayu Mirage Chinese preset, automatic backup, and one-click restore</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.7-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.7.8-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -40,7 +40,7 @@
 
 - **Compact Tab Strip & Dark Menus**: Integrates the menu dropdown and window buttons into the tab row with matching dark context menus. Status bar and minimap start hidden and remember your choice once toggled in **View**.
 - **Bundled Ayu Mirage & Depth-Colored Brackets**: Ships with Ayu 6.2.1 pre-installed so there is no wait on first launch. Parentheses, brackets, and braces each cycle independently through six nesting colors while ignoring strings and comments.
-- **Windows Light Mode Support**: The installer, folder picker, startup notices, native title bars (when split or toggled), standard Sublime dialogs, and single-file **Save Changes?** prompts all stay dark even when Windows uses Light Mode.
+- **Windows Light Mode Support**: The installer, folder picker, startup notices, native title bars (when split or toggled), standard Sublime dialog title bars, single-file **Save Changes?** prompts, and standard single-button messages all stay dark even when Windows uses Light Mode.
 - **Rounded Carets & Calm Editing Defaults**: Smooth fading rounded carets across line ends, inline positions, multiple cursors, and reversed selections; hot exit is disabled and closing the last tab closes its window cleanly.
 - **Safe Merging & One-Click Restore**: Merges settings, package lists, and key bindings safely, stops on conflicting custom files for manual review, and restores cleanly while preserving your editor and third-party packages.
 
@@ -48,12 +48,14 @@
 
 > **Choose Appearance to keep your current development setup.** Full mode modifies global LSP preferences and disables capabilities such as rename, go-to-definition, and references on the listed servers (servers may still analyze documents in the background). Java requires a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls), and some adapters may prompt for Node.js.
 
+In Full mode, Mirage retries each LSP-jdtls dependency download up to twice during installation or updates if TLS ends unexpectedly, the connection resets or times out, or the size differs from the advertised length. Certificate verification stays enabled. If repeated failures disable Java support in the current window, restore connectivity, press **Ctrl + Shift + P**, run **LSP: Enable Language Server In Project**, and select **LSP-jdtls**.
+
 | Feature | Full (`完整同款`) | Appearance (`仅外观`) |
 | --- | :---: | :---: |
 | Ayu Mirage, A File Icon, and Simplified Chinese menus | ✓ | ✓ |
 | Compact tab controls, dark menus, and 6-color nested brackets | ✓ | ✓ |
 | Status bar and minimap hidden by default | ✓ | ✓ |
-| Rounded carets, multi-selection carets, and dark save prompt | ✓ | ✓ |
+| Rounded carets, multi-selection carets, dark save prompts and single-button messages | ✓ | ✓ |
 | Close window with its last tab; start clean without previous tabs | ✓ | ✓ |
 | Word wrap at window width and ConvertToUTF8 | ✓ | Unchanged |
 | Manual completion for Java, Python, JS/TS, HTML, CSS, and JSON | ✓ | Unchanged |
@@ -94,7 +96,7 @@
 | **Alt + /** and **Esc** | Request / dismiss completion manually in Full mode (auto-popups stay off; existing bindings win; untouched in Appearance mode) |
 | **Ctrl + Alt + L** | Format the entire file in Full mode (preserves existing bindings); also available via `LSP: Format File` or `LSP: Format Selection` |
 | Close last tab / top-right **×** | Closing the last tab closes that window even with a folder open; **×** closes all tabs in that window without affecting others |
-| `mirage_round_end` / `mirage_save_prompt` | Set either key to `false` in Preferences to disable rounded carets or the dark save prompt individually |
+| `mirage_round_end` / `mirage_save_prompt` | Set the first key to `false` to disable rounded carets or the second to `false` to disable dark styling for save prompts and single-button messages |
 
 - **Python Completion & Formatting**: Pyright handles completion while [LSP-ruff](https://packagecontrol.io/packages/LSP-ruff) downloads Ruff on first run strictly for manual formatting (linting, quick fixes, import sorting, and format-on-save/paste/type are disabled).
 - **Split View & Fallback**: Splitting any window restores native title bars across all windows until every window returns to a single group. Switching themes or an unexpected helper exit also restores the native frame automatically. Some dynamic third-party menu items may require native menus.
@@ -115,13 +117,13 @@ For either profile, the graphical installer preselects the launcher when it dete
 - Applies only to files using a standard Windows open command for the current Sublime Text installation; custom commands, other editors, and default app selections remain untouched.
 - Setup uses Windows' built-in .NET Framework compiler to build a local launcher. It stores the original command under `MirageLauncher` in your data directory and sets a per-user override. Disabling or uninstalling removes the override while preserving later edits.
 - The Mirage launchers, Start menu shortcut and associated files that inherit the launcher icon use the gold mountain logo. Editor windows use it while the Mirage theme is active. The original `sublime_text.exe` keeps its icon and digital signature.
-- A cold start from the Start menu or file launcher shows a sunset and an animated gold line. When the launcher catches the new window before it first appears, the taskbar button waits until the compact title bar and controls are painted so the icon stays the same during the taskbar animation. Forwarding a file to an existing window skips the loading screen.
+- A cold start from the Start menu or file launcher shows a sunset and an animated gold line. When the launcher catches the new window before it first appears, it asks Windows to show the taskbar button as soon as both gold icons are ready. The editor appears once the compact title bar and controls are painted, without waiting for the taskbar animation. Forwarding a file to an existing window skips the loading screen.
 - The launcher releases the window on failure or after about 3.8 seconds. Actual startup time still depends on system load, the editor and third-party plugins. Running `sublime_text.exe` directly or via old shortcuts bypasses the loading screen.
 - The launcher tracks the same build if moved alongside a portable profile and checks the last recorded install if the original path is missing.
 
 ## Rules, Boundaries, Restore & Upgrade
 
-- **Windows Light Mode Boundaries**: The standard single-file **Save Changes?** prompt is styled dark while the native dialog handles input and saving. High contrast mode, unfamiliar layouts, or rendering errors fall back to native controls and suspend title-bar overrides. Open, Save As, and other dialogs may still render light. Windows personalization, the taskbar, elevation prompts, and other apps are never modified.
+- **Windows Light Mode Boundaries**: Dark content moves with the single-file **Save Changes?** prompt and standard single-button Sublime Text messages, including LSP errors. The native dialog handles clicks, keyboard input, and saving. High contrast mode, unfamiliar layouts, or rendering errors fall back to native controls. Open, Save As, and other dialogs may still render light. Windows personalization, the taskbar, elevation prompts, and other apps are never modified.
 - **Backup & Merging**: Standard installs use `%APPDATA%\Sublime Text` and portable copies use their adjacent `Data` directory. Originals and rollback metadata live in `Sublime-Mirage-Backup` inside that directory (kept locally with a timestamp after rollback). Rewritten JSON settings are normalized (original comments stay in the backup), and conflicting custom theme or code files halt installation for manual review.
 - **Hot Exit Disabled**: Both profiles disable hot exit so normal restarts open clean; unsaved files still trigger save/discard/cancel prompts. Save your work before upgrading.
 - **Restore & Upgrade**: Exit Sublime Text, run **Sublime-Mirage-Setup.exe**, select the original data directory, and click **卸载并还原** (Uninstall and restore; also supports v1.0.0 script backups). Always restore before switching profiles or upgrading with a new installer. Unmodified files are restored byte-for-byte, later setting edits are preserved where possible, modified plugin files are kept with a warning, and the editor, Start menu shortcut, Package Control, third-party packages, fonts, and dev tools remain intact.

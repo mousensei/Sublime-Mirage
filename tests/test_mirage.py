@@ -29,6 +29,154 @@ with patch.dict(
     frame = module(ROOT / "preset/CompactWindowFrame.py")
     if sys.platform == "win32":
         caret = module(ROOT / "preset/MirageRoundEnd.py")
+        prompt = module(ROOT / "preset/MirageSavePrompt.py")
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
+class Dialogs(unittest.TestCase):
+    def dialog(self, title, actions, icon):
+        ui = prompt.ui
+        # Use real Win32 controls off the virtual desktop, without moving focus.
+        x = ui.GetSystemMetrics(76) + ui.GetSystemMetrics(78) + 500
+        hwnd = prompt.P(ui.CreateWindowExW(0x80, "#32770", title, 0x80000000,
+                                          x, 100, 600, 300, None, None, None, None))
+        self.assertTrue(hwnd)
+        self.addCleanup(ui.DestroyWindow, hwnd)
+
+        def child(kind, name, key, left, top, width, height, style=0):
+            handle = prompt.P(ui.CreateWindowExW(0, kind, name, 0x50000000 | style,
+                                                 left, top, width, height, hwnd, key, None, None))
+            self.assertTrue(handle)
+            return handle
+
+        if icon:
+            image = child("Static", "", 20, 16, 60, 32, 32, 3)
+            ui.SendMessageW(image, 0x170, ui.LoadIconW(None, 32515), 0)
+        text = ("QA.java has been modified, save changes?" if 6 in actions
+                else "Failed to start LSP-jdtls\n\n--- Error: ---\nSSL: unexpected EOF")
+        child("Static", text, 65535, 64 if icon else 16, 40, 490, 140)
+        for index, key in enumerate(actions):
+            child("Button", "OK", key, 160 + index * 130, 230, 110, 36, int(index == 0))
+        ui.ShowWindow(hwnd, 4)
+        return hwnd, x
+
+    def test_dialog_surface_follows_native_move_without_timer(self):
+        ui = prompt.ui
+        for title, actions, icon in (("Save Changes?", (6, 7, 2), True),
+                                     ("Sublime Text", (2,), False),
+                                     ("Sublime Text", (1,), True)):
+            with self.subTest(title=title, actions=actions):
+                hwnd, x = self.dialog(title, actions, icon)
+                painter = prompt.Painter(prompt.pid_of(hwnd))
+
+                def move(delay):
+                    painter.stop.set()
+                    layer = prompt.P(ui.GetWindow(hwnd, 5))
+                    self.assertTrue(ui.IsChild(hwnd, layer))
+                    self.assertEqual(ui.GetWindowLongW(layer, -20) & 0x80020, 0x80020)
+                    for delta in (0, 60, 15):
+                        ui.SetWindowPos(hwnd, None, x + delta, 100 + delta, 0, 0, 0x15)
+                        self.assertEqual(prompt.rect(layer, hwnd), (0, 0, 600, 300))
+                    self.assertEqual(prompt.controls(hwnd, layer)[1], actions)
+
+                with patch.object(prompt, "high_contrast", return_value=False), patch.object(
+                    painter, "pump", side_effect=move
+                ) as pump:
+                    painter.paint(hwnd)
+                    pump.assert_called_once()
+
+    def test_unknown_question_and_high_contrast_keep_native_controls(self):
+        hwnd, _ = self.dialog("Sublime Text", (1, 2), False)
+        with self.assertRaises(ValueError):
+            prompt.controls(hwnd, prompt.P())
+        with patch.object(prompt, "high_contrast", return_value=True), patch.object(prompt, "draw") as draw:
+            prompt.Painter(prompt.pid_of(hwnd)).paint(hwnd)
+            draw.assert_not_called()
+
+    def test_message_ready_before_first_show(self):
+        hwnd, _ = self.dialog("Sublime Text", (2,), False)
+        prompt.ui.ShowWindow(hwnd, 0)
+        painter = prompt.Painter(prompt.pid_of(hwnd))
+        with patch.object(prompt, "high_contrast", return_value=False), patch.object(
+            prompt, "draw", wraps=prompt.draw
+        ) as draw:
+            def show(delay):
+                self.assertTrue(draw.call_args.args[-1], "first frame still has no button")
+                prompt.ui.ShowWindow(hwnd, 4)
+                painter.stop.set()
+
+            with patch.object(painter, "pump", side_effect=show):
+                painter.paint(hwnd)
+
+    def test_mouse_down_does_not_flash_the_hover_color_before_bm_setstate(self):
+        hwnd, _ = self.dialog("Save Changes?", (6, 7, 2), True)
+        painter = prompt.Painter(prompt.pid_of(hwnd))
+
+        def cursor_on_cancel(ptr):
+            point = prompt.C.cast(ptr, prompt.C.POINTER(prompt.W.POINT)).contents
+            point.x, point.y = 445, 240
+            return prompt.ui.ClientToScreen(hwnd, ptr)
+
+        with (
+            patch.object(prompt, "high_contrast", return_value=False),
+            patch.object(prompt.ui, "GetCursorPos", side_effect=cursor_on_cancel),
+            patch.object(prompt.ui, "GetAsyncKeyState", return_value=0x8000),
+            patch.object(prompt, "draw", wraps=prompt.draw) as draw,
+            patch.object(painter, "pump", side_effect=lambda ms: painter.stop.set()),
+        ):
+            painter.paint(hwnd)
+            buttons = draw.call_args.args[-1]
+            self.assertEqual([bool(b[2] & 4) for b in buttons], [False, False, True])
+
+    def test_next_dialog_already_queued_during_close(self):
+        first, _ = self.dialog("Sublime Text", (2,), False)
+        second, _ = self.dialog("Save Changes?", (6, 7, 2), True)
+        painter = prompt.Painter(prompt.pid_of(first))
+        shown = []
+
+        def wait_for_event(delay):
+            self.assertIsNone(painter.pending, "idle wait before an already queued message")
+            painter.pending = first
+
+        def paint(hwnd):
+            shown.append(hwnd.value)
+            if hwnd == first:
+                painter.pending = second
+            else:
+                painter.stop.set()
+
+        with patch.object(prompt.ui, "SetThreadDpiAwarenessContext"), patch.object(
+            painter, "pump", side_effect=wait_for_event
+        ), patch.object(painter, "paint", side_effect=paint):
+            painter.run()
+        self.assertEqual(shown, [first.value, second.value])
+
+    def test_hidden_surface_cleaned_up_after_close_not_during_it(self):
+        hwnd, _ = self.dialog("Sublime Text", (2,), False)
+        painter = prompt.Painter(prompt.pid_of(hwnd))
+        active = []
+        closing = []
+
+        def pump(delay):
+            if not painter.current:
+                if active:
+                    painter.stop.set()
+                else:
+                    painter.pending = hwnd
+                return
+            active.append(prompt.P(prompt.ui.GetWindow(hwnd, 5)))
+            prompt.ui.ShowWindow(hwnd, 0)
+
+        def paint(target):
+            prompt.Painter.paint(painter, target)
+            closing.append((bool(prompt.ui.IsWindow(active[0])), bool(prompt.ui.IsWindowVisible(active[0]))))
+
+        with patch.object(prompt.ui, "SetThreadDpiAwarenessContext"), patch.object(
+            prompt, "high_contrast", return_value=False
+        ), patch.object(painter, "pump", side_effect=pump), patch.object(painter, "paint", side_effect=paint):
+            painter.run()
+        self.assertEqual(closing, [(True, False)])
+        self.assertFalse(prompt.ui.IsWindow(active[0]))
 
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")
@@ -268,12 +416,14 @@ class Install(unittest.TestCase):
             self.assertNotIn("auto_complete", [x["command"] for x in current])
             prefs = m.decode(self.prefs.read_bytes())
             self.assertEqual("auto_complete" in prefs, mode == "full")
+            self.assertEqual((self.user / "MirageJdtls.py").is_file(), mode == "full")
             self.assertEqual(prefs["caret_style"], "smooth")
             for name in ("MirageSavePrompt.py", "MirageRoundEnd.py", "MirageLauncher.py",
                          "CompactFrameSupport/MirageOpen.cs", "CompactFrameSupport/launcher.py"):
                 self.assertTrue((self.user / name).is_file(), name)
             self.assertFalse((self.root / "MirageLauncher").exists())
             m.uninstall(self.root)
+            self.assertFalse((self.user / "MirageJdtls.py").exists())
             self.assertEqual(keys.read_bytes(), original)
             self.assertEqual(self.prefs.read_bytes(), self.orig)
 
@@ -552,10 +702,29 @@ class Frame(unittest.TestCase):
             before = [frame.icon_message(hwnd, k) for k in (0, 1)]
             icons = frame.set_icons(hwnd)
             self.assertEqual(set(icons), {0, 1})
+            self.assertEqual(frame.api.GetPropW(hwnd, "SublimeMirage.IconsReady.v1"), 1)
             for kind in icons:
                 self.assertEqual(frame.icon_message(hwnd, kind), icons[kind][0])
             frame.restore_icons(hwnd, icons)
+            self.assertFalse(frame.api.GetPropW(hwnd, "SublimeMirage.IconsReady.v1"))
             self.assertEqual([frame.icon_message(hwnd, k) for k in (0, 1)], before)
+        finally:
+            caret.destroy(hwnd)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_partial_icons_do_not_release_taskbar(self):
+        hwnd = caret.create(0, "STATIC", "", 0x00CF0000, 0, 0, 1, 1, None, None, None, None)
+        self.assertTrue(hwnd)
+        try:
+            load = frame.api.LoadImageW
+            with patch.object(frame.api, "LoadImageW", side_effect=lambda *a: load(*a) if a[3] > 24 else 0):
+                with patch.object(frame.api, "GetDpiForWindow", return_value=96):
+                    icons = frame.set_icons(hwnd)
+            try:
+                self.assertEqual(set(icons), {1})
+                self.assertFalse(frame.api.GetPropW(hwnd, "SublimeMirage.IconsReady.v1"))
+            finally:
+                frame.restore_icons(hwnd, icons)
         finally:
             caret.destroy(hwnd)
 
