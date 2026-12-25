@@ -56,7 +56,56 @@ class MirageOpen {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool SetProp(IntPtr w,string name,IntPtr value);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr GetProp(IntPtr w,string name);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr RemoveProp(IntPtr w,string name);
-    const int Layered=0x80000, ExStyle=-20;
+    [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandleW(string name);
+    [DllImport("user32.dll")] static extern IntPtr LoadImageW(IntPtr module,IntPtr name,uint kind,int cx,int cy,uint flags);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr w,uint msg,IntPtr kind,IntPtr icon,uint flags,uint timeout,out IntPtr result);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int metric,uint dpi);
+    const uint GetIcon=0x7F, SetIcon=0x80;
+    const string LaunchIcon="SublimeMirage.StartIcon.v1.";
+    // The C# compiler embeds /win32icon as group 32512. These handles last
+    // until the launcher exits. The theme supplies its own long-lived icons.
+    static void StartupIcons(IntPtr w,bool restore) {
+        for(int kind=1;kind>=0;kind--){
+            string key=LaunchIcon+kind;
+            IntPtr slot=new IntPtr(kind),current,unused;
+            IntPtr icon=restore?RemoveProp(w,key):IntPtr.Zero;
+            if(restore && icon==IntPtr.Zero)continue;
+            if(SendMessageTimeoutW(w,GetIcon,slot,IntPtr.Zero,2,60,out current)==IntPtr.Zero || current!=icon)continue;
+            if(!restore){
+                int size=GetSystemMetricsForDpi(kind==1?11:49,GetDpiForWindow(w));
+                icon=LoadImageW(GetModuleHandleW(null),new IntPtr(32512),1,size,size,0);
+                if(icon==IntPtr.Zero || !SetProp(w,key,icon))continue;
+            }
+            SendMessageTimeoutW(w,SetIcon,slot,restore?IntPtr.Zero:icon,2,60,out unused);
+        }
+    }
+
+    // Don't ask Explorer to animate a button while the editor is still
+    // loading plugins and replacing its temporary icons.
+    const int Layered=0x80000, ToolWindow=0x80, AppWindow=0x40000, ExStyle=-20;
+    const string DeferredTab="SublimeMirage.DeferredTab.v1";
+    [ComImport,Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+    class TaskbarList {}
+    [ComImport,Guid("56FDF342-FD6D-11d0-958A-006097C9A090"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ITaskbarList {
+        void HrInit();
+        void AddTab(IntPtr window);
+    }
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w,IntPtr after,int x,int y,int width,int height,uint flags);
+    static void ShowTaskbarButton(IntPtr w,int pid) {
+        if(!IsWindowVisible(w))return; // The next normal show creates the button.
+        try {
+            var taskbar=(ITaskbarList)new TaskbarList();
+            taskbar.HrInit();
+            if(Own(w,pid) && IsWindowVisible(w))taskbar.AddTab(w);
+        } catch(SystemException) {
+            // A shell without ITaskbarList needs a visibility transition.
+            const uint keep=0x17; // NOMOVE | NOSIZE | NOZORDER | NOACTIVATE
+            if(Own(w,pid) && IsWindowVisible(w) && SetWindowPos(w,IntPtr.Zero,0,0,0,0,keep|0x80))
+                SetWindowPos(w,IntPtr.Zero,0,0,0,0,keep|0x40);
+        }
+    }
     static bool Own(IntPtr w, int pid) {
         int id;
         return GetWindowThreadProcessId(w,out id)!=0 && id==pid;
@@ -92,6 +141,7 @@ class MirageOpen {
         if(w==IntPtr.Zero || !Own(w,pid))return;
         int ex=GetWindowLongW(w,ExStyle);
         if((ex&Layered)!=0 || !SetProp(w,Starting,new IntPtr(2)))return;
+        bool deferred=false;
         try {
             // DWM can replay the original title bar during its opening
             // transition even after the editor becomes fully transparent.
@@ -99,8 +149,12 @@ class MirageOpen {
             DwmSetWindowAttribute(w,NoTransitions,ref disable,4);
             DwmSetWindowAttribute(w,NonClientRendering,ref disable,4);
             Interlocked.Exchange(ref coverTarget,w);
-            SetWindowLongW(w,ExStyle,ex|Layered);
+            deferred=(ex&(ToolWindow|AppWindow))==0 && !IsWindowVisible(w)
+                && SetProp(w,DeferredTab,new IntPtr(1));
+            SetWindowLongW(w,ExStyle,ex|Layered|(deferred?ToolWindow:0));
             if((GetWindowLongW(w,ExStyle)&Layered)==0 || !SetLayeredWindowAttributes(w,0,0,2))return;
+            // A window that was already visible may already have a taskbar icon.
+            if(!deferred)StartupIcons(w,false);
             if(coverThread==null)PrepareCover(clock);
             while(clock.ElapsedMilliseconds<TimeoutMs && Own(w,pid)) {
                 if(GetProp(w,Starting)==IntPtr.Zero)break;
@@ -110,21 +164,24 @@ class MirageOpen {
                 Thread.Sleep(5);
             }
         } finally {
+            if(!deferred && Own(w,pid))StartupIcons(w,true);
             if(Own(w,pid) && GetProp(w,Starting)!=IntPtr.Zero) {
                 int normal=0;
                 DwmSetWindowAttribute(w,NonClientRendering,ref normal,4);
                 if(GetProp(w,Ready)!=IntPtr.Zero && clock.ElapsedMilliseconds<TimeoutMs)
                     RedrawWindow(w,IntPtr.Zero,IntPtr.Zero,0x581);
                 int style=GetWindowLongW(w,ExStyle);
-                if((style&Layered)!=0) {
-                    SetLayeredWindowAttributes(w,0,255,2);
-                    SetWindowLongW(w,ExStyle,style&~Layered);
-                }
+                if((style&Layered)!=0)SetLayeredWindowAttributes(w,0,255,2);
+                SetWindowLongW(w,ExStyle,style&~(Layered|(deferred?ToolWindow:0)));
                 DwmSetWindowAttribute(w,NoTransitions,ref normal,4);
                 RemoveProp(w,Starting);
                 RemoveProp(w,Ready);
                 RedrawWindow(w,IntPtr.Zero,IntPtr.Zero,0x481);
                 if(clock.ElapsedMilliseconds<TimeoutMs)DwmFlush();
+                if(deferred && RemoveProp(w,DeferredTab)!=IntPtr.Zero) {
+                    Interlocked.Exchange(ref coverTarget,new IntPtr(-1));
+                    ShowTaskbarButton(w,pid);
+                }
             }
         }
     }

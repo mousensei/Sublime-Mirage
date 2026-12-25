@@ -27,6 +27,11 @@ if sys.platform == "win32":
     update_frame = api.SetWindowPos
     update_frame.argtypes = [wt.HWND, wt.HWND, c.c_int, c.c_int, c.c_int, c.c_int, wt.UINT]
     update_frame.restype = wt.BOOL
+    api.LoadImageW.argtypes = [wt.HINSTANCE, wt.LPCWSTR, wt.UINT, c.c_int, c.c_int, wt.UINT]
+    api.LoadImageW.restype = wt.HICON
+    api.SendMessageTimeoutW.argtypes = [
+        wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM, wt.UINT, wt.UINT, c.POINTER(c.c_size_t)
+    ]
 
 CAPTION = 0x00C00000
 RESIZABLE = 0x00040000
@@ -35,6 +40,7 @@ GWL_STYLE = -16
 FRAME_ONLY = 0x0020 | 0x0010 | 0x0004 | 0x0002 | 0x0001
 PREFS = "Preferences.sublime-settings"
 STARTING = "SublimeMirage.Starting.v1"
+DEFERRED_TAB = "SublimeMirage.DeferredTab.v1"
 FRAME_READY = "SublimeMirage.FrameReady.v1"
 alive = False
 lock = threading.Lock()
@@ -150,6 +156,41 @@ def paint_frame(hwnd, saved, restore=False):
             dwm.DwmSetWindowAttribute(wt.HWND(hwnd), key, c.byref(wt.DWORD(color)), 4)
 
 
+def icon_message(hwnd, kind, icon=None):
+    # WM_GETICON / WM_SETICON on the editor thread. Never wait on a hung editor.
+    result = c.c_size_t()
+    message = 0x007F if icon is None else 0x0080
+    if api.SendMessageTimeoutW(hwnd, message, kind, icon or 0, 2, 200, c.byref(result)):
+        return result.value
+    return None
+
+
+def set_icons(hwnd):
+    path = str(script.with_name("Mirage.ico"))
+    dpi = api.GetDpiForWindow(wt.HWND(hwnd)) or 96
+    saved = {}
+    for kind, metric in ((1, 11), (0, 49)):  # ICON_BIG / ICON_SMALL
+        size = api.GetSystemMetricsForDpi(metric, dpi)
+        icon = api.LoadImageW(None, path, 1, size, size, 0x10)  # IMAGE_ICON, LR_LOADFROMFILE
+        if icon:
+            # The launcher's temporary icon dies with that process. Restore
+            # the editor's class icon instead when switching away from Mirage.
+            temporary = api.GetPropW(wt.HWND(hwnd), "SublimeMirage.StartIcon.v1." + str(kind))
+            previous = icon_message(hwnd, kind, icon)
+            if previous is not None:
+                saved[kind] = (icon, 0 if previous == temporary else previous)
+    return saved
+
+
+def restore_icons(hwnd, saved):
+    for kind, (icon, previous) in saved.items():
+        if hwnd:
+            current = icon_message(hwnd, kind)
+            if current is None or (current == icon and icon_message(hwnd, kind, previous) is None):
+                continue  # Never free an icon that may still be displayed.
+        api.DestroyIcon(wt.HICON(icon))
+
+
 class FrameColors:
     """Keep DWM work off Sublime's UI thread, even during modal dialogs."""
 
@@ -176,11 +217,18 @@ class FrameColors:
 
     def run(self):
         saved = {}
+        icons = {}
         while True:
             refresh = self.wake.is_set()
             self.wake.clear()
             done = self.stopping
             owners = () if done else self.owners
+            for hwnd, pid in list(icons):
+                if (hwnd, pid) not in owners or window_pid(hwnd) != pid:
+                    restore_icons(hwnd if window_pid(hwnd) == pid else None, icons.pop((hwnd, pid)))
+            for hwnd, pid in owners:
+                if pid and (hwnd, pid) not in icons and window_pid(hwnd) == pid:
+                    icons[hwnd, pid] = set_icons(hwnd)
             targets = {}
             if owners and not high_contrast():
                 threads = {}
@@ -893,9 +941,18 @@ def recover_launcher(hwnd):
         for key in (2, 3):
             dwm.DwmSetWindowAttribute(window, key, c.byref(wt.DWORD(0)), 4)
     flags = get_style(hwnd, -20)
+    deferred = mode == 2 and api.GetPropW(window, DEFERRED_TAB) == 1
+    # If the launcher exited unexpectedly, let Windows recreate the taskbar
+    # button on show. Never clear another window's own WS_EX_TOOLWINDOW.
+    show = deferred and api.IsWindowVisible(window) and update_frame(window, None, 0, 0, 0, 0, 0x97)
     if flags & 0x80000:
         api.SetLayeredWindowAttributes(window, 0, 255, 2)
-        set_style(hwnd, -20, flags & ~0x80000)
+    if flags & 0x80000 or deferred:
+        set_style(hwnd, -20, flags & ~(0x80080 if deferred else 0x80000))
+    if show:
+        update_frame(window, None, 0, 0, 0, 0, 0x57)
+    if deferred:
+        api.RemovePropW(window, DEFERRED_TAB)
     api.RemovePropW(window, STARTING)
     api.RemovePropW(window, FRAME_READY)
 

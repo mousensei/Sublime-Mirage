@@ -4,7 +4,7 @@
   <p><strong>One-click Windows 11 x64 installer for Sublime Text 4 with a compact Ayu Mirage Chinese preset, automatic backup, and one-click restore</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.6-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.7.7-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -113,8 +113,9 @@ Repair points the current user's Sublime Text open command directly at the selec
 For either profile, the graphical installer preselects the launcher when it detects the standard open command for this editor. Click **启动编辑器** (Launch editor), **稍后启动** (Launch later), or **完成** (Finish) to apply your choice. Uncheck the box or dismiss the prompt to keep the current command. After installation, press **Ctrl + Shift + P** and run **Toggle File Launcher** to switch it on or off.
 
 - Applies only to files using a standard Windows open command for the current Sublime Text installation; custom commands, other editors, and default app selections remain untouched.
-- Setup uses Windows' built-in .NET Framework compiler to build a local launcher with your editor's icons. It stores the original command under `MirageLauncher` in your data directory and sets a per-user override. Disabling or uninstalling removes the override while preserving later edits.
-- A cold start from the Start menu or optional file launcher shows a sunset and an animated gold line until the compact title bar and window controls have been painted. Forwarding a file to an existing window skips the loading screen.
+- Setup uses Windows' built-in .NET Framework compiler to build a local launcher. It stores the original command under `MirageLauncher` in your data directory and sets a per-user override. Disabling or uninstalling removes the override while preserving later edits.
+- The Mirage launchers, Start menu shortcut and associated files that inherit the launcher icon use the gold mountain logo. Editor windows use it while the Mirage theme is active. The original `sublime_text.exe` keeps its icon and digital signature.
+- A cold start from the Start menu or file launcher shows a sunset and an animated gold line. When the launcher catches the new window before it first appears, the taskbar button waits until the compact title bar and controls are painted so the icon stays the same during the taskbar animation. Forwarding a file to an existing window skips the loading screen.
 - The launcher releases the window on failure or after about 3.8 seconds. Actual startup time still depends on system load, the editor and third-party plugins. Running `sublime_text.exe` directly or via old shortcuts bypasses the loading screen.
 - The launcher tracks the same build if moved alongside a portable profile and checks the last recorded install if the original path is missing.
 

@@ -438,7 +438,7 @@ class Frame(unittest.TestCase):
             patch.object(frame, "set_style") as style,
             patch.object(frame.dwm, "DwmSetWindowAttribute") as dwm,
         ):
-            api.GetPropW.side_effect = [0, 1, 2]
+            api.GetPropW.side_effect = [0, 1, 2, 0]
             frame.recover_launcher(42)
             style.assert_not_called()
             api.RemovePropW.assert_not_called()
@@ -451,6 +451,22 @@ class Frame(unittest.TestCase):
             self.assertEqual([call.args[1] for call in api.RemovePropW.call_args_list],
                              [frame.STARTING, frame.FRAME_READY])
             self.assertEqual(api.SetLayeredWindowAttributes.call_args.args[1:], (0, 255, 2))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_launcher_recovery_restores_deferred_taskbar_button(self):
+        with (
+            patch.object(frame, "api") as api,
+            patch.object(frame, "get_style", return_value=0x80190),
+            patch.object(frame, "set_style") as style,
+            patch.object(frame, "update_frame", return_value=True) as update,
+            patch.object(frame.dwm, "DwmSetWindowAttribute"),
+        ):
+            api.GetPropW.side_effect = [2, 1]
+            frame.recover_launcher(42)
+            style.assert_called_once_with(42, -20, 0x110)
+            self.assertEqual([c.args[-1] for c in update.call_args_list], [0x97, 0x57])
+            self.assertEqual([c.args[1] for c in api.RemovePropW.call_args_list],
+                             [frame.DEFERRED_TAB, frame.STARTING, frame.FRAME_READY])
 
     def test_menu_order_and_localized_children(self):
         first = {"id": "file", "children": [{"id": "a", "caption": "Open"}, {"command": "save"}]}
@@ -527,6 +543,41 @@ class Frame(unittest.TestCase):
             window.run_command.assert_not_called()
             listener.on_post_window_command(window, "close_by_index", {"group": 0, "index": 0})
             window.run_command.assert_called_once_with("close_window")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_mirage_window_icons_are_reversible(self):
+        hwnd = caret.create(0, "STATIC", "", 0x00CF0000, 0, 0, 1, 1, None, None, None, None)
+        self.assertTrue(hwnd)
+        try:
+            before = [frame.icon_message(hwnd, k) for k in (0, 1)]
+            icons = frame.set_icons(hwnd)
+            self.assertEqual(set(icons), {0, 1})
+            for kind in icons:
+                self.assertEqual(frame.icon_message(hwnd, kind), icons[kind][0])
+            frame.restore_icons(hwnd, icons)
+            self.assertEqual([frame.icon_message(hwnd, k) for k in (0, 1)], before)
+        finally:
+            caret.destroy(hwnd)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_window_does_not_restore_expired_launcher_icons(self):
+        hwnd = caret.create(0, "STATIC", "", 0x00CF0000, 0, 0, 1, 1, None, None, None, None)
+        self.assertTrue(hwnd)
+        try:
+            temporary = frame.set_icons(hwnd)
+            for kind, (handle, _) in temporary.items():
+                self.assertTrue(frame.api.SetPropW(
+                    hwnd, "SublimeMirage.StartIcon.v1." + str(kind), frame.wt.HICON(handle)
+                ))
+            active = frame.set_icons(hwnd)
+            for kind in temporary:
+                frame.api.RemovePropW(hwnd, "SublimeMirage.StartIcon.v1." + str(kind))
+            frame.restore_icons(None, temporary)
+            self.assertEqual([frame.icon_message(hwnd, k) for k in (0, 1)], [active[k][0] for k in (0, 1)])
+            frame.restore_icons(hwnd, active)
+            self.assertEqual([frame.icon_message(hwnd, k) for k in (0, 1)], [0, 0])
+        finally:
+            caret.destroy(hwnd)
 
     @unittest.skipUnless(sys.platform == "win32", "Windows only")
     def test_dark_frame_write_only_colors(self):

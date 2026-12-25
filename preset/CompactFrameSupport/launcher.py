@@ -93,10 +93,10 @@ def build(editor, output, installed_editor=None):
         cover = folder / "StartupCover.cs"
         cover.write_bytes((support / cover.name).read_bytes())
         (folder / "sunset.png").write_bytes((support / "sunset.png").read_bytes())
-        icon = folder / "editor.ico"
+        icon = folder / "Mirage.ico"
         template = template.replace("__MIRAGE_SHA256__", hashlib.sha256(editor.read_bytes()).hexdigest())
         source.write_text(template.replace("__MIRAGE_EDITOR__", str(installed_editor or editor)), encoding="utf-8")
-        expected = editor_icon(editor)
+        expected = (support / icon.name).read_bytes()
         icon.write_bytes(expected)
         subprocess.run(
             [
