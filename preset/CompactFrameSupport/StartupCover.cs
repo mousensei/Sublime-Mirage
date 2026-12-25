@@ -18,6 +18,7 @@ sealed class StartupCover : Form {
     struct Rect { public int Left,Top,Right,Bottom; }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w,out Rect bounds);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr w);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr w);
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr w,int key,ref int value,int size);
 
@@ -84,6 +85,10 @@ sealed class StartupCover : Form {
             return;
         }
         var bounds=Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom);
+        // A maximized tool window may include the taskbar until the compact
+        // frame corrects its bounds. Keep the artwork inside the work area.
+        if(IsZoomed(editor))bounds.Intersect(Screen.FromHandle(editor).WorkingArea);
+        if(bounds.Width<=0 || bounds.Height<=0)return;
         if(bounds!=Bounds)Bounds=bounds;
         if(!Visible)Show(new EditorWindow(editor));
         offset=.31f*(1-(float)Math.Cos(elapsed*Math.PI/880));

@@ -35,6 +35,7 @@ ALLOWED = {
     ".py",
     ".pyw",
     ".png",
+    ".ico",
     ".svg",
     ".sublime-menu",
     ".sublime-commands",

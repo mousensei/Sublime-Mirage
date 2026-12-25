@@ -18,6 +18,8 @@ subprocess.run(
         "--log-level",
         "WARN",
         "--noupx",
+        "--icon",
+        str(root / "preset/CompactFrameSupport/Mirage.ico"),
         "--name",
         "Mirage",
         "--onedir",

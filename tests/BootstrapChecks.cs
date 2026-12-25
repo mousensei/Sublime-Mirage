@@ -95,11 +95,13 @@ internal static class BootstrapChecks
         string link=Path.Combine(profile.Programs,"Sublime Text (Mirage).lnk");
         Assert(File.Exists(link) && File.Exists(profile.Starter) && profile.LaunchPath==profile.Starter,"startup helper");
         Type shell=Type.GetTypeFromProgID("WScript.Shell",true);
-        Func<string> target=()=>{
+        Func<string,string> linkProperty=property=>{
             var shortcut=shell.InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,Activator.CreateInstance(shell),new object[]{link});
-            return (string)shortcut.GetType().InvokeMember("TargetPath",System.Reflection.BindingFlags.GetProperty,null,shortcut,null);
+            return (string)shortcut.GetType().InvokeMember(property,System.Reflection.BindingFlags.GetProperty,null,shortcut,null);
         };
+        Func<string> target=()=>linkProperty("TargetPath");
         Assert(target()==profile.Starter,"shortcut waits for the frame");
+        Assert(linkProperty("IconLocation")==profile.Starter+",0","shortcut uses Mirage icon");
         string session=Path.Combine(profile.Root,@"Local\Session.sublime_session");
         Assert(File.ReadAllText(session).Contains(@"""menu_visible"":false"),"first window skips native menu");
         Assert(!Bootstrap.Matches(pc,Bootstrap.EditorHash),"negative digest check");
@@ -111,6 +113,7 @@ internal static class BootstrapChecks
         Assert(profile.Installed && !profile.MissingManager,"installed");
         Bootstrap.Install(profile,"uninstall",(n,t)=>{});
         Assert(target()==profile.Editor && !File.Exists(profile.Starter),"shortcut restored");
+        Assert(linkProperty("IconLocation")==profile.Editor+",0","shortcut icon restored");
         Assert(File.Exists(pc) && File.Exists(profile.Editor),"preserve editor and manager");
         profile.Scan();
         Assert(!profile.Installed && profile.Need==Requirement.Ready && profile.Root==Path.GetDirectoryName(Path.GetDirectoryName(pc)),"reuse after restore");
@@ -144,6 +147,7 @@ internal static class BootstrapChecks
         Bootstrap.Install(profile,"appearance",(n,t)=>{});
         Assert(timestamp==File.GetLastWriteTimeUtc(pc),"existing manager changed");
         Assert(target()==profile.Starter && profile.LaunchPath==profile.Starter,"shortcut on reinstall");
+        Assert(linkProperty("IconLocation")==profile.Starter+",0","shortcut icon on reinstall");
         Console.WriteLine("Fresh, restore, manager-only and reuse passed: "+profile.Editor);
     }
 }

@@ -225,6 +225,7 @@ def prepare(root, mode):
             ".pyw",
             ".cs",
             ".png",
+            ".ico",
             ".sublime-menu",
             ".sublime-commands",
             ".sublime-theme",

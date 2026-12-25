@@ -19,7 +19,7 @@ if sys.platform == "win32":
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")
 class LauncherBuild(unittest.TestCase):
-    def test_launcher_contains_the_offline_sunset(self):
+    def test_both_launchers_use_setup_icon_and_offline_sunset(self):
         # Compile without touching file associations or starting an editor.
         from setup_icon import write_icon
 
@@ -28,11 +28,11 @@ class LauncherBuild(unittest.TestCase):
             editor.write_bytes(b"test editor")
             icon = Path(tmp) / "test.ico"
             write_icon(icon)
-            output = Path(tmp) / "MirageOpen.exe"
-            read_icon = launcher.editor_icon
-            with patch.object(launcher, "editor_icon", lambda path: icon.read_bytes() if path == editor else read_icon(path)):
-                launcher.build(editor, output)
-            self.assertTrue(file.with_name("sunset.png").read_bytes() in output.read_bytes())
+            for name, installed in (("MirageOpen.exe", None), ("MirageStart.exe", editor)):
+                output = Path(tmp) / name
+                launcher.build(editor, output, installed)
+                self.assertEqual(launcher.editor_icon(output), icon.read_bytes())
+                self.assertTrue(file.with_name("sunset.png").read_bytes() in output.read_bytes())
 
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")

@@ -40,7 +40,7 @@ namespace MirageSetup
             Uri uri=new Uri(url);
             for(int redirect=0;redirect<5 && Allowed(uri);redirect++){
                 var request=(HttpWebRequest)WebRequest.Create(uri);
-                request.UserAgent="Sublime-Mirage-Setup/1.7.6";
+                request.UserAgent="Sublime-Mirage-Setup/1.7.7";
                 request.AllowAutoRedirect=false;
                 request.Timeout=30000;
                 request.ReadWriteTimeout=30000;
@@ -127,8 +127,12 @@ namespace MirageSetup
                     if(!String.IsNullOrEmpty(args) || !String.Equals(prior,restore?plan.Starter:plan.Editor,StringComparison.OrdinalIgnoreCase))continue;
                 }else{
                     t.InvokeMember("WorkingDirectory",BindingFlags.SetProperty,null,shortcut,new object[]{Path.GetDirectoryName(plan.Editor)});
-                    t.InvokeMember("IconLocation",BindingFlags.SetProperty,null,shortcut,new object[]{plan.Editor+",0"});
                 }
+                // Follow our launcher on install and the editor on restore. Keep custom icons.
+                string icon=(string)t.InvokeMember("IconLocation",BindingFlags.GetProperty,null,shortcut,null);
+                if(fresh || String.IsNullOrEmpty(icon) || icon==",0" ||
+                    String.Equals(icon,(restore?plan.Starter:plan.Editor)+",0",StringComparison.OrdinalIgnoreCase))
+                    t.InvokeMember("IconLocation",BindingFlags.SetProperty,null,shortcut,new object[]{target+",0"});
                 t.InvokeMember("TargetPath",BindingFlags.SetProperty,null,shortcut,new object[]{target});
                 t.InvokeMember("Save",BindingFlags.InvokeMethod,null,shortcut,null);
             }
