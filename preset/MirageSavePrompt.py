@@ -19,6 +19,7 @@ if sys.platform == "win32":
     for func in (
         ui.CreateWindowExW,
         ui.SetWinEventHook,
+        ui.FindWindowExW,
         ui.GetWindow,
         ui.GetDlgItem,
         gdi.CreateCompatibleDC,
@@ -211,6 +212,21 @@ class Painter(threading.Thread):
         while ui.PeekMessageW(ref(msg), None, 0, 0, 1):
             ui.DispatchMessageW(ref(msg))
 
+    def existing_prompt(self):
+        # Package Control can show its restart message before User plugins load.
+        # Inspect only visible dialogs in this editor, without touching other layouts.
+        hwnd = P()
+        while True:
+            hwnd = P(ui.FindWindowExW(None, hwnd, "#32770", None))
+            if not hwnd:
+                return None
+            if identify(hwnd, self.pid):
+                try:
+                    controls(hwnd, P())
+                except ValueError:
+                    continue
+                return hwnd
+
     def run(self):
         ui.SetThreadDpiAwarenessContext(P(-4))
 
@@ -226,6 +242,8 @@ class Painter(threading.Thread):
         if not hook:
             return
         try:
+            # Hook first so a dialog opening during discovery cannot be missed.
+            self.pending = self.existing_prompt()
             while not self.stop.is_set():
                 # A second dialog can arrive while the first one's messages drain.
                 if not self.pending:
@@ -303,8 +321,16 @@ class Painter(threading.Thread):
                 self.pump(3)
             if not identify(hwnd, self.pid, False):
                 return
-            kids, actions = controls(hwnd, layer)
-            labels = {i: label(kids[i]) for i in (65535, *actions)}
+            # Keep the dark surface in place for one retry if the editor is
+            # busy installing packages and the first WM_GETTEXT times out.
+            for attempt in range(2):
+                kids, actions = controls(hwnd, layer)
+                try:
+                    labels = {i: label(kids[i]) for i in (65535, *actions)}
+                    break
+                except OSError:
+                    if attempt or self.stop.is_set() or not identify(hwnd, self.pid, False):
+                        raise
             if 6 in actions and not labels[65535].endswith("has been modified, save changes?"):
                 return
             icon = message(kids[20], 0x171) if 20 in kids else None

@@ -108,6 +108,52 @@ class Dialogs(unittest.TestCase):
             with patch.object(painter, "pump", side_effect=show):
                 painter.paint(hwnd)
 
+    def test_package_control_visible_before_hook_is_styled_without_another_event(self):
+        ui = prompt.ui
+        hwnd, _ = self.dialog("Sublime Text", (2,), False)
+        body = "Package Control\r\n\r\nSublime Text needs to be restarted for installed or updated libraries to take effect."
+        ui.SetWindowTextW(prompt.P(ui.GetDlgItem(hwnd, 65535)), body)
+        painter = prompt.Painter(prompt.pid_of(hwnd))
+        frames = []
+
+        def first_wait(delay):
+            layer = prompt.P(ui.GetWindow(hwnd, 5))
+            frames.append((painter.current, ui.GetWindowLongW(layer, -20) & 0x80020))
+            painter.stop.set()
+
+        with (
+            patch.object(ui, "SetThreadDpiAwarenessContext"),
+            patch.object(prompt, "high_contrast", return_value=False),
+            patch.object(prompt, "draw", wraps=prompt.draw) as draw,
+            patch.object(painter, "pump", side_effect=first_wait),
+        ):
+            painter.run()
+        self.assertEqual(frames, [(hwnd.value, 0x80020)])
+        self.assertEqual(draw.call_args.args[3][1], body)
+        self.assertEqual(len(draw.call_args.args[-1]), 1)
+
+    def test_busy_editor_retries_reading_the_message_on_the_same_surface(self):
+        hwnd, _ = self.dialog("Sublime Text", (2,), False)
+        painter = prompt.Painter(prompt.pid_of(hwnd))
+        original = prompt.label
+        reads = []
+
+        def read(child):
+            reads.append(child.value)
+            if len(reads) == 1:
+                raise OSError("Dialog unavailable")
+            return original(child)
+
+        with (
+            patch.object(prompt, "high_contrast", return_value=False),
+            patch.object(prompt, "label", side_effect=read),
+            patch.object(painter, "new_layer", wraps=painter.new_layer) as create,
+            patch.object(painter, "pump", side_effect=lambda delay: painter.stop.set()),
+        ):
+            painter.paint(hwnd)
+        self.assertEqual(reads, [prompt.ui.GetDlgItem(hwnd, key) for key in (65535, 65535, 2)])
+        create.assert_called_once()
+
     def test_mouse_down_does_not_flash_the_hover_color_before_bm_setstate(self):
         hwnd, _ = self.dialog("Save Changes?", (6, 7, 2), True)
         painter = prompt.Painter(prompt.pid_of(hwnd))
@@ -145,9 +191,12 @@ class Dialogs(unittest.TestCase):
             else:
                 painter.stop.set()
 
-        with patch.object(prompt.ui, "SetThreadDpiAwarenessContext"), patch.object(
-            painter, "pump", side_effect=wait_for_event
-        ), patch.object(painter, "paint", side_effect=paint):
+        with (
+            patch.object(prompt.ui, "SetThreadDpiAwarenessContext"),
+            patch.object(painter, "existing_prompt", return_value=None),
+            patch.object(painter, "pump", side_effect=wait_for_event),
+            patch.object(painter, "paint", side_effect=paint),
+        ):
             painter.run()
         self.assertEqual(shown, [first.value, second.value])
 
