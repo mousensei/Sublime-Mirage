@@ -1,4 +1,4 @@
-"""Explicit opt-in from the command palette, independent of the selected preset."""
+"""Toggle the file launcher from the command palette for either preset."""
 
 from pathlib import Path
 import runpy

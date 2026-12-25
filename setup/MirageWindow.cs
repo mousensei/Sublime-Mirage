@@ -92,7 +92,15 @@ namespace MirageSetup
     internal sealed class FirstRunPrompt : MirageDialog
     {
         readonly Choice files;
-        internal bool EnableLauncher {get {return files!=null && files.Selected;}}
+        internal bool EnableLauncher {
+            get {return files!=null && files.Selected && (DialogResult==DialogResult.OK || DialogResult==DialogResult.No);}
+        }
+        void ToggleFiles()
+        {
+            files.Selected=!files.Selected;
+            files.AccessibleName=files.Text+(files.Selected?"，已选":"，未选");
+            files.Invalidate();
+        }
         internal const string Tip="首次启动时，中文菜单和文件图标会自动联网下载。\n若暂时看到英文菜单或原生标题栏，请稍候，无需重装。";
 
         internal FirstRunPrompt(bool canEnable,bool launch,float scale)
@@ -101,16 +109,16 @@ namespace MirageSetup
             AccessibleName="Ayu Mirage 主题已就绪";
             AccessibleDescription=Tip;
             if(canEnable){
-                files=ButtonAt("check","双击文件时也等紧凑标题栏就绪后再显示窗口",22,115,490,40,()=>{
-                    files.Selected=!files.Selected;
-                    files.AccessibleName=files.Text+(files.Selected?"，已选":"，未选");
-                    files.Invalidate();
-                });
+                files=ButtonAt("check","双击文件时也等紧凑标题栏就绪后再显示窗口",22,115,490,40,ToggleFiles);
                 files.AccessibleRole=AccessibleRole.CheckButton;
                 files.AccessibleDescription="更新当前用户的 Sublime Text 打开命令，保留默认应用。";
+                ToggleFiles();
             }
             int y=canEnable?218:138;
-            if(launch)CancelButton=ButtonAt("back","稍后启动",277,y,98,42,()=>DialogResult=DialogResult.Cancel);
+            // Defer launching while saving the checkbox. X and Escape dismiss without applying it.
+            if(launch)ButtonAt("back","稍后启动",277,y,98,42,()=>DialogResult=DialogResult.No);
+            KeyPreview=true;
+            KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape){e.SuppressKeyPress=true;DialogResult=DialogResult.Cancel;}};
             AcceptButton=ButtonAt("primary",launch?"启动编辑器":"完成",387,y,127,42,()=>DialogResult=DialogResult.OK);
         }
 

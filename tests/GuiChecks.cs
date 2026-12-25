@@ -30,6 +30,17 @@ class GuiChecks
             bmp.Save(Path.Combine(Out,name+".png"),ImageFormat.Png);
         }
     }
+    static void Click(FirstRunPrompt prompt,string kind)
+    {
+        // PerformClick skips hidden controls. Invoke their real handlers off-screen.
+        foreach(Choice button in prompt.Controls){
+            if(button.Kind!=kind)continue;
+            var method=typeof(Choice).GetMethod("OnClick",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            method.Invoke(button,new object[]{EventArgs.Empty});
+            return;
+        }
+        throw new Exception("missing first-run button: "+kind);
+    }
     static void DialogChecks(float scale,string suffix)
     {
         var fixture=Directory.CreateDirectory(Path.Combine(Out,"picker")).FullName;
@@ -83,11 +94,34 @@ class GuiChecks
         using(var prompt=new RepairPrompt(@"D:\Sublime Text\Sublime Text (Mirage)\sublime_text.exe",scale))
             DialogPicture(prompt,"repair"+suffix);
         using(var prompt=new FirstRunPrompt(true,true,scale)){
-            Check(!prompt.EnableLauncher,"file launcher requires opt-in");
             DialogPicture(prompt,"first-run"+suffix);
+            Click(prompt,"primary");
+            Check(prompt.DialogResult==DialogResult.OK && prompt.EnableLauncher,"launch with file launcher by default");
         }
-        using(var prompt=new FirstRunPrompt(false,true,scale))
+        using(var prompt=new FirstRunPrompt(true,false,scale)){
+            Click(prompt,"primary");
+            Check(prompt.EnableLauncher,"finish without starting editor still enables file launcher");
+        }
+        using(var prompt=new FirstRunPrompt(true,true,scale)){
+            Click(prompt,"back");
+            Check(prompt.DialogResult==DialogResult.No && prompt.EnableLauncher,"start later saves the default");
+        }
+        foreach(string action in new[]{"primary","back"}){
+            using(var prompt=new FirstRunPrompt(true,true,scale)){
+                Click(prompt,"check");
+                Click(prompt,action);
+                Check(!prompt.EnableLauncher,"respect file launcher opt-out");
+            }
+        }
+        using(var prompt=new FirstRunPrompt(true,true,scale)){
+            prompt.DialogResult=DialogResult.Cancel;
+            Check(!prompt.EnableLauncher,"dismissal does not change the open command");
+        }
+        using(var prompt=new FirstRunPrompt(false,true,scale)){
             DialogPicture(prompt,"first-run-simple"+suffix);
+            Click(prompt,"primary");
+            Check(!prompt.EnableLauncher,"skip unsupported commands");
+        }
     }
     static void Picture(Setup form,string file)
     {

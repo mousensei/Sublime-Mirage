@@ -9,8 +9,8 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.7.5.0")]
-[assembly:AssemblyFileVersion("1.7.5.0")]
+[assembly:AssemblyVersion("1.7.6.0")]
+[assembly:AssemblyFileVersion("1.7.6.0")]
 
 namespace MirageSetup
 {
@@ -229,9 +229,9 @@ namespace MirageSetup
                     catch(Exception){message+=" 未能检测双击打开命令，已保留原设置。";}
                     if(autoStart || offer){
                         using(var prompt=new FirstRunPrompt(offer,autoStart,scale)){
-                            bool accepted=prompt.ShowDialog(this)==DialogResult.OK;
-                            autoStart=accepted && autoStart;
-                            if(accepted && prompt.EnableLauncher){
+                            var result=prompt.ShowDialog(this);
+                            autoStart=autoStart && result==DialogResult.OK;
+                            if(prompt.EnableLauncher){
                                 stage="正在设置双击启动器";Invalidate();
                                 try{await Task.Run(()=>Engine.Run(profile.Root,"launcher",(n,t)=>{},profile));}
                                 catch(Exception){message+=" 未能启用双击启动器，可稍后在命令面板中重试。";}
