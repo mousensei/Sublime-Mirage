@@ -4,7 +4,7 @@
   <p><strong>Windows 11 x64 一键打造紧凑 Ayu Mirage 中文版 Sublime Text 4，自动备份、随时还原</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.4-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.7.5-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -114,7 +114,8 @@
 
 - 仅作用于已通过标准命令关联到当前 Sublime Text 的文件，跳过自定义命令及其他编辑器，保留 Windows 默认应用选择。
 - 启用时调用 Windows 自带 .NET Framework 编译器在本机生成启动器，读取本机编辑器的完整多尺寸图标，在数据目录 `MirageLauncher` 中记录原命令并写入当前用户覆盖；停用或卸载时移除覆盖并保留后续更改。
-- 开始菜单和可选双击启动器共用同一套冷启动逻辑。紧凑标题栏就绪后立即显示窗口，检测到故障或启动等待达到约 3.8 秒时解除遮挡。电脑负载、编辑器自身启动时间和第三方插件仍会影响实际用时。直接运行 `sublime_text.exe` 或指向它的旧快捷方式会绕过等待。
+- 通过开始菜单或已启用的双击启动器冷启动时，窗口会显示落日山景和金色加载细线。紧凑标题栏和窗口按钮首次绘制完成后，加载画面随即消失。编辑器已打开时，向现有窗口传入文件不会重复显示山景。
+- 启动器检测到故障或等待达到约 3.8 秒时会解除遮挡。电脑负载、编辑器自身启动时间和第三方插件仍会影响实际用时。直接运行 `sublime_text.exe` 或指向它的旧快捷方式会绕过加载画面。
 - 启动器可随便携目录一起移动并识别同版本编辑器，原程序丢失时也会核对最近安装记录。
 
 ## 规则、边界、撤销与升级

@@ -48,6 +48,7 @@ class MirageOpen {
     [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr w,uint key,byte alpha,uint flags);
     [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr w,IntPtr rect,IntPtr region,uint flags);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr w,int key,ref int value,int size);
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
     const string Ready="SublimeMirage.FrameReady.v1";
     const int TimeoutMs=3800;
     const int NoTransitions=3, NonClientRendering=2;
@@ -68,6 +69,16 @@ class MirageOpen {
         }
         return IntPtr.Zero;
     }
+    // Zero means no new window yet. -1 stops the optional splash thread.
+    static IntPtr coverTarget;
+    static Thread coverThread;
+    static void PrepareCover(Stopwatch clock) {
+        coverThread=new Thread(()=>StartupCover.Run(()=>Volatile.Read(ref coverTarget),clock,TimeoutMs));
+        coverThread.IsBackground=true;
+        coverThread.SetApartmentState(ApartmentState.STA);
+        coverThread.Start();
+    }
+
     // Only the new process can be masked. A warm launch forwards its
     // arguments and exits without creating a new editor window.
     static void WaitForFrame(Process child, Stopwatch clock) {
@@ -87,11 +98,14 @@ class MirageOpen {
             int disable=1;
             DwmSetWindowAttribute(w,NoTransitions,ref disable,4);
             DwmSetWindowAttribute(w,NonClientRendering,ref disable,4);
+            Interlocked.Exchange(ref coverTarget,w);
             SetWindowLongW(w,ExStyle,ex|Layered);
             if((GetWindowLongW(w,ExStyle)&Layered)==0 || !SetLayeredWindowAttributes(w,0,0,2))return;
+            if(coverThread==null)PrepareCover(clock);
             while(clock.ElapsedMilliseconds<TimeoutMs && Own(w,pid)) {
                 if(GetProp(w,Starting)==IntPtr.Zero)break;
-                if(GetProp(w,Ready)!=IntPtr.Zero && IsWindowVisible(w) &&
+                // 1 = native caption removed, 2 = controls positioned and painted.
+                if(GetProp(w,Ready)==new IntPtr(2) && IsWindowVisible(w) &&
                     (GetWindowLongW(w,-16)&0xC00000)==0 && GetMenu(w)==IntPtr.Zero)break;
                 Thread.Sleep(5);
             }
@@ -110,6 +124,7 @@ class MirageOpen {
                 RemoveProp(w,Starting);
                 RemoveProp(w,Ready);
                 RedrawWindow(w,IntPtr.Zero,IntPtr.Zero,0x481);
+                if(clock.ElapsedMilliseconds<TimeoutMs)DwmFlush();
             }
         }
     }
@@ -120,15 +135,25 @@ class MirageOpen {
             if(arg.IndexOf('"')>=0) return 2;
             files+=" \""+arg+"\"";
         }
-        Process child;
         try {
-            child=Process.Start(new ProcessStartInfo(FindEditor(),files) {UseShellExecute=false});
-        } catch(Exception ex) {
-            MessageBox.Show(ex.Message,"Sublime Mirage",MessageBoxButtons.OK,MessageBoxIcon.Error);
-            return 1;
-        }
-        using(child) {
-            try { WaitForFrame(child,clock); } catch(SystemException) { /* Editor started, leave its normal UI intact. */ }
+            Process child;
+            try {
+                string path=FindEditor();
+                // Preload the hidden form before the first native frame. A
+                // forwarding process never shows a cover or changes an existing window.
+                if(FindWindowEx(IntPtr.Zero,IntPtr.Zero,"PX_WINDOW_CLASS",null)==IntPtr.Zero)
+                    PrepareCover(clock);
+                child=Process.Start(new ProcessStartInfo(path,files) {UseShellExecute=false});
+            } catch(Exception ex) {
+                MessageBox.Show(ex.Message,"Sublime Mirage",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                return 1;
+            }
+            using(child) {
+                try { WaitForFrame(child,clock); } catch(SystemException) { /* Restore in finally. */ }
+            }
+        } finally {
+            Interlocked.Exchange(ref coverTarget,new IntPtr(-1));
+            if(coverThread!=null && coverThread.IsAlive)coverThread.Join(60);
         }
         return 0;
     }

@@ -85,10 +85,14 @@ def editor_icon(editor):
 
 def build(editor, output, installed_editor=None):
     compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-    template = Path(__file__).with_name("MirageOpen.cs").read_text(encoding="utf-8")
+    support = Path(__file__).parent
+    template = (support / "MirageOpen.cs").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         source = folder / "MirageOpen.cs"
+        cover = folder / "StartupCover.cs"
+        cover.write_bytes((support / cover.name).read_bytes())
+        (folder / "sunset.png").write_bytes((support / "sunset.png").read_bytes())
         icon = folder / "editor.ico"
         template = template.replace("__MIRAGE_SHA256__", hashlib.sha256(editor.read_bytes()).hexdigest())
         source.write_text(template.replace("__MIRAGE_EDITOR__", str(installed_editor or editor)), encoding="utf-8")
@@ -102,9 +106,11 @@ def build(editor, output, installed_editor=None):
                 "/platform:x64",
                 "/optimize+",
                 "/codepage:65001",
+                "/resource:sunset.png,Mirage.Sunset",
                 "/win32icon:" + str(icon),
                 "/out:" + str(output),
                 str(source),
+                str(cover),
             ],
             cwd=tmp,
             capture_output=True,
