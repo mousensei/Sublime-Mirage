@@ -220,6 +220,8 @@ def prepare(root, mode):
         return decode((BASE / "config" / name).read_bytes())
 
     for f in sorted((BASE / "preset").rglob("*")):
+        if f.name == "MirageJdtls.py" and mode != "full":
+            continue
         if f.is_file() and f.suffix in {
             ".py",
             ".pyw",

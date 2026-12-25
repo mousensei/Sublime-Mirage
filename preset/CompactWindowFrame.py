@@ -41,6 +41,7 @@ FRAME_ONLY = 0x0020 | 0x0010 | 0x0004 | 0x0002 | 0x0001
 PREFS = "Preferences.sublime-settings"
 STARTING = "SublimeMirage.Starting.v1"
 DEFERRED_TAB = "SublimeMirage.DeferredTab.v1"
+ICONS_READY = "SublimeMirage.IconsReady.v1"
 FRAME_READY = "SublimeMirage.FrameReady.v1"
 alive = False
 lock = threading.Lock()
@@ -179,10 +180,14 @@ def set_icons(hwnd):
             previous = icon_message(hwnd, kind, icon)
             if previous is not None:
                 saved[kind] = (icon, 0 if previous == temporary else previous)
+    if len(saved) == 2:
+        api.SetPropW(wt.HWND(hwnd), ICONS_READY, 1)
     return saved
 
 
 def restore_icons(hwnd, saved):
+    if hwnd:
+        api.RemovePropW(wt.HWND(hwnd), ICONS_READY)
     for kind, (icon, previous) in saved.items():
         if hwnd:
             current = icon_message(hwnd, kind)
