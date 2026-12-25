@@ -8,7 +8,7 @@ import unittest
 from types import SimpleNamespace
 from contextlib import contextmanager
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 @contextmanager
@@ -48,6 +48,9 @@ class Controls(unittest.TestCase):
 
     def test_menu_delivery_without_geometry_polling(self):
         subprocess.run([sys.executable, "-I", "-B", __file__, "menu"], check=True, timeout=20)
+
+    def test_startup_waits_for_frame_then_acknowledges_first_paint(self):
+        subprocess.run([sys.executable, "-I", "-B", __file__, "startup"], check=True, timeout=20)
 
     def test_menu_button_responds_on_press_only(self):
         subprocess.run([sys.executable, "-I", "-B", __file__, "press"], check=True, timeout=20)
@@ -92,6 +95,31 @@ def check_restore(ui):
     rect = ui["t"].RECT()
     user.GetWindowRect(highlight, ui["c"].byref(rect))
     assert rect.left >= x + 400 and rect.top >= 350
+
+
+def check_startup(ui):
+    user, owner = ui["u"], ui["owner"]
+    starting, ready = "SublimeMirage.Starting.v1", "SublimeMirage.FrameReady.v1"
+    assert user.SetPropW(owner, starting, 2)
+    try:
+        user.SetWindowLongW(owner, -16, 0x80040000)
+        x = user.GetSystemMetrics(76) + user.GetSystemMetrics(78) + 500
+        user.SetWindowPos(owner, 0, x, 200, 960, 620, 0x74)
+        ui["follow"]()
+        assert not ui["shown"] and not user.GetPropW(owner, ready)
+        assert user.SetPropW(owner, ready, 1)
+        with patch.dict(ui, paint=Mock(side_effect=RuntimeError("paint failed"))):
+            with unittest.TestCase().assertRaisesRegex(RuntimeError, "paint failed"):
+                ui["follow"]()
+        assert user.GetPropW(owner, ready) == 1
+        ui["follow"]()
+        assert ui["shown"] and user.IsWindowVisible(ui["hw"])
+        assert user.GetPropW(owner, ready) == 2
+    finally:
+        user.RemovePropW(owner, starting)
+        user.RemovePropW(owner, ready)
+    ui["follow"]()
+    assert ui["shown"] and not user.GetPropW(owner, ready)
 
 
 def check_menu(ui):
@@ -224,6 +252,9 @@ if __name__ == "__main__":
     from tkinter import font
 
     with helper(Path(__file__).resolve().parents[1]) as ui:
+        if sys.argv[1:] == ["startup"]:
+            check_startup(ui)
+            sys.exit(0)
         if sys.argv[1:] == ["press"]:
             check_press(ui)
             sys.exit(0)

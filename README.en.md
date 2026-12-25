@@ -4,7 +4,7 @@
   <p><strong>One-click Windows 11 x64 installer for Sublime Text 4 with a compact Ayu Mirage Chinese preset, automatic backup, and one-click restore</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.4-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.7.5-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -114,7 +114,8 @@ When setup detects a standard open command for your editor, you can opt in on th
 
 - Applies only to files using a standard Windows open command for the current Sublime Text installation; custom commands, other editors, and default app selections remain untouched.
 - On opt-in, Windows' built-in .NET Framework compiler builds a local launcher embedding your editor's full icon set, stores the original command under `MirageLauncher` in your data directory, and sets a per-user override. Disabling or uninstalling removes the override while preserving later edits.
-- On cold start, the Start menu and optional file launchers reveal the window as soon as the compact frame is ready. They release the window on failure or after about 3.8 seconds. Actual startup time still depends on system load, the editor and third-party plugins. Running `sublime_text.exe` directly or via old shortcuts bypasses the wait.
+- A cold start from the Start menu or optional file launcher shows a sunset and an animated gold line until the compact title bar and window controls have been painted. Forwarding a file to an existing window skips the loading screen.
+- The launcher releases the window on failure or after about 3.8 seconds. Actual startup time still depends on system load, the editor and third-party plugins. Running `sublime_text.exe` directly or via old shortcuts bypasses the loading screen.
 - The launcher tracks the same build if moved alongside a portable profile and checks the last recorded install if the original path is missing.
 
 ## Rules, Boundaries, Restore & Upgrade

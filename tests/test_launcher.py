@@ -18,6 +18,24 @@ if sys.platform == "win32":
 
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")
+class LauncherBuild(unittest.TestCase):
+    def test_launcher_contains_the_offline_sunset(self):
+        # Compile without touching file associations or starting an editor.
+        from setup_icon import write_icon
+
+        with TemporaryDirectory() as tmp:
+            editor = Path(tmp) / "sublime_text.exe"
+            editor.write_bytes(b"test editor")
+            icon = Path(tmp) / "test.ico"
+            write_icon(icon)
+            output = Path(tmp) / "MirageOpen.exe"
+            read_icon = launcher.editor_icon
+            with patch.object(launcher, "editor_icon", lambda path: icon.read_bytes() if path == editor else read_icon(path)):
+                launcher.build(editor, output)
+            self.assertTrue(file.with_name("sunset.png").read_bytes() in output.read_bytes())
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
 class Launcher(unittest.TestCase):
     def setUp(self):
         sandbox = TemporaryDirectory()

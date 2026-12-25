@@ -15,6 +15,8 @@ import tkinter as tk
 target = int(sys.argv[1])
 host = int(sys.argv[2])
 owner = t.HWND(target)
+STARTING = "SublimeMirage.Starting.v1"
+FRAME_READY = "SublimeMirage.FrameReady.v1"
 pid = t.DWORD()
 u.GetWindowThreadProcessId(owner, c.byref(pid))
 if pid.value != host or not u.IsWindow(owner):
@@ -1032,7 +1034,10 @@ def follow():
     if not u.IsWindow(owner) or pid.value != host or (parent and k.WaitForSingleObject(parent, 0) == 0):
         root.destroy()
         return
-    if u.GetPropW(owner, "SublimeMirage.Starting.v1"):
+    # The editor signals 1 after SWP_FRAMECHANGED. Paint behind the cover
+    # before signalling 2. Waiting for the cover to close here would deadlock.
+    starting = u.GetPropW(owner, STARTING)
+    if starting and (starting != 2 or not u.GetPropW(owner, FRAME_READY)):
         root.after(15, follow)
         return
     style = u.GetWindowLongW(owner, -16)
@@ -1112,6 +1117,9 @@ def follow():
         shown = True
         last = geo
     place_edges(pt.x - width, pt.y, width, rect.bottom)
+    if (starting == 2 and not has_menu and u.IsWindowVisible(hw)
+            and u.GetPropW(owner, FRAME_READY) == 1 and u.GetPropW(owner, STARTING) == 2):
+        u.SetPropW(owner, FRAME_READY, 2)
     if zoom or highlight_state:
         show_highlight(frame_checked=True)
     foreground = u.GetForegroundWindow() in (target, hw.value)

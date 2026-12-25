@@ -40,7 +40,7 @@ namespace MirageSetup
             Uri uri=new Uri(url);
             for(int redirect=0;redirect<5 && Allowed(uri);redirect++){
                 var request=(HttpWebRequest)WebRequest.Create(uri);
-                request.UserAgent="Sublime-Mirage-Setup/1.7.4";
+                request.UserAgent="Sublime-Mirage-Setup/1.7.5";
                 request.AllowAutoRedirect=false;
                 request.Timeout=30000;
                 request.ReadWriteTimeout=30000;
