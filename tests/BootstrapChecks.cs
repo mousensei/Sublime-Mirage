@@ -36,12 +36,12 @@ internal static class BootstrapChecks
                 Assert((string)choice.GetValue("ProgId")=="Applications\\sublime_text.exe","preserve choice");
                 Assert(repair.Offer(editor)==null,"working registration");
                 repair.SystemCommand=()=>(string)command.GetValue("");
-                Assert(repair.CanEnableLauncher(editor),"allow opt-in for current editor");
+                Assert(repair.CanEnableLauncher(editor),"allow launcher for current editor");
                 foreach(string custom in new[]{Command(missing)+" -n",Command(Path.Combine(temp,"other.exe")),
                     Command(Path.Combine(temp,@"unrelated\MirageOpen.exe"))}){
                     command.SetValue("",custom);
                     Assert(repair.Offer(editor)==null,"preserve custom command");
-                    Assert(!repair.CanEnableLauncher(editor),"no opt-in for custom command");
+                    Assert(!repair.CanEnableLauncher(editor),"skip launcher for custom command");
                 }
                 command.SetValue("",Command(missing));
                 offer=repair.Offer(editor);

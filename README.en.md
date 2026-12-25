@@ -4,7 +4,7 @@
   <p><strong>One-click Windows 11 x64 installer for Sublime Text 4 with a compact Ayu Mirage Chinese preset, automatic backup, and one-click restore</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.5-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.7.6-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -65,7 +65,7 @@
 1. Download and run **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** (Chinese UI; [release notes & SHA-256 checksums](https://github.com/mousensei/Sublime-Mirage/releases/latest)). No prior Sublime Text, Package Control, or Python installation is needed. If Sublime Text is running, save your files and close all windows first.
 2. Select **完整同款** (Full) or **仅外观** (Appearance). For a fresh install, click **更改位置** (Change location), pick a drive or parent folder, enter a new folder name, and click **确认位置** (Confirm) — e.g., drive D with the default name installs to `D:\Sublime Text (Mirage)`.
 3. Verify the target path and click **下载并安装** (Download and install), or **开始安装** (Install) if both components are already present.
-4. Click **启动编辑器** (Launch editor) once the theme is ready. If you open files by double-clicking, select **双击文件时也等紧凑标题栏就绪后再显示窗口** to use the launcher for those files too. Stay online while Package Control installs Chinese menus, file icons, and selected language adapters. Menus may appear in English at first.
+4. Click **启动编辑器** (Launch editor) once the theme is ready. Setup preselects the file launcher when it detects the standard open command for this editor. **稍后启动** (Launch later) also saves your choice. Stay online while Package Control installs Chinese menus, file icons, and selected language adapters. Menus may appear in English at first.
 
 > Fresh portable installations start with the menu bar, minimap and status bar hidden in the first empty window. Existing sessions are preserved. Use the **Sublime Text (Mirage)** Start menu shortcut afterward so the launcher waits for the compact frame before showing the window.
 
@@ -100,7 +100,7 @@
 - **Split View & Fallback**: Splitting any window restores native title bars across all windows until every window returns to a single group. Switching themes or an unexpected helper exit also restores the native frame automatically. Some dynamic third-party menu items may require native menus.
 - **Large-File & Caret Safeguards**: Bracket coloring skips files over `4,194,304` characters or `50,000` delimiter candidates. Read-only views, overwrite mode, and drawing failures automatically fall back to native carets.
 
-## Optional File Launcher & Explorer Repair
+## File Launcher & Explorer Repair
 
 ### Repair Opening Files from Explorer
 
@@ -108,12 +108,12 @@ After moving a portable copy or reinstalling, setup detects broken Sublime Text 
 
 Repair points the current user's Sublime Text open command directly at the selected editor while keeping Windows default app choices and custom commands intact. Restoring the preset preserves the editor and the repaired direct command. For unassociated file types, use **Open with** in Explorer.
 
-### Optional File Launcher (Opt-In)
+### File Launcher (Enabled by Default)
 
-When setup detects a standard open command for your editor, you can opt in on the first launch prompt or toggle it anytime via **Ctrl + Shift + P** -> **Toggle File Launcher**. Neither profile alters file associations by default.
+For either profile, the graphical installer preselects the launcher when it detects the standard open command for this editor. Click **启动编辑器** (Launch editor), **稍后启动** (Launch later), or **完成** (Finish) to apply your choice. Uncheck the box or dismiss the prompt to keep the current command. After installation, press **Ctrl + Shift + P** and run **Toggle File Launcher** to switch it on or off.
 
 - Applies only to files using a standard Windows open command for the current Sublime Text installation; custom commands, other editors, and default app selections remain untouched.
-- On opt-in, Windows' built-in .NET Framework compiler builds a local launcher embedding your editor's full icon set, stores the original command under `MirageLauncher` in your data directory, and sets a per-user override. Disabling or uninstalling removes the override while preserving later edits.
+- Setup uses Windows' built-in .NET Framework compiler to build a local launcher with your editor's icons. It stores the original command under `MirageLauncher` in your data directory and sets a per-user override. Disabling or uninstalling removes the override while preserving later edits.
 - A cold start from the Start menu or optional file launcher shows a sunset and an animated gold line until the compact title bar and window controls have been painted. Forwarding a file to an existing window skips the loading screen.
 - The launcher releases the window on failure or after about 3.8 seconds. Actual startup time still depends on system load, the editor and third-party plugins. Running `sublime_text.exe` directly or via old shortcuts bypasses the loading screen.
 - The launcher tracks the same build if moved alongside a portable profile and checks the last recorded install if the original path is missing.

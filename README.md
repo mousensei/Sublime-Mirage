@@ -4,7 +4,7 @@
   <p><strong>Windows 11 x64 一键打造紧凑 Ayu Mirage 中文版 Sublime Text 4，自动备份、随时还原</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.5-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.7.6-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -65,7 +65,7 @@
 1. 下载并运行 **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)**（[查看发布说明与 SHA-256 校验值](https://github.com/mousensei/Sublime-Mirage/releases/latest)）。新电脑无需预先安装 Sublime Text、Package Control 或 Python；若编辑器正在运行，请先保存文件并退出所有窗口。
 2. 选择 **完整同款** 或 **仅外观**。全新安装时可点 **更改位置** 选择磁盘或已有文件夹并填写新文件夹名（例如选 D 盘并保留默认名称，将安装到 `D:\Sublime Text (Mirage)`）。
 3. 核对路径后点击 **下载并安装**（组件齐全时显示 **开始安装**）。
-4. 在「Ayu Mirage 主题已就绪」提示中点击 **启动编辑器**。如果平时双击文件启动，建议同时勾选 **双击文件时也等紧凑标题栏就绪后再显示窗口**。中文菜单、文件图标与所选语言插件仍需联网下载，首次打开时可能短暂显示英文。
+4. 在「Ayu Mirage 主题已就绪」提示中点击 **启动编辑器**。检测到当前编辑器的标准打开命令时，双击启动器默认勾选，点 **稍后启动** 也会保存选择。中文菜单、文件图标与所选语言插件仍需联网下载，首次打开时可能短暂显示英文。
 
 > 全新便携安装会为首个空窗口预设隐藏菜单栏、缩略图和状态栏。已有会话保持不变。以后建议通过开始菜单中的 **Sublime Text (Mirage)** 启动，它会等待紧凑标题栏就绪后再显示窗口。
 
@@ -100,7 +100,7 @@
 - **分栏与回退机制**：任意窗口分栏时会暂时恢复原生标题栏，全部回到单栏后自动切回紧凑模式；切换其他主题或窗口助手异常退出时也会自动恢复原生窗口。个别第三方动态菜单项可能仅在原生菜单可用。
 - **大文件与光标保护**：彩虹括号超过 `4,194,304` 个字符或 `50,000` 个括号候选时自动跳过着色；覆盖输入、只读视图或绘制失败时自动回退原生光标。
 
-## 可选双击启动器与打开修复
+## 双击启动器与打开修复
 
 ### 修复双击文件找不到程序
 
@@ -108,9 +108,9 @@
 
 该修复会将当前用户的 Sublime Text 打开命令直接指向所选编辑器，保留 Windows 默认应用选择与自定义命令，还原预设后也会保留已修复的直接打开命令。从未关联过 Sublime Text 的文件请在资源管理器中右键选择 **打开方式**。
 
-### 可选的双击启动器（默认关闭）
+### 双击启动器（默认启用）
 
-检测到当前编辑器的标准打开命令时，可在首次启动提示中勾选 **双击文件时也等紧凑标题栏就绪后再显示窗口**，或随时按 **Ctrl + Shift + P** 运行 **Toggle File Launcher** 开启/停用。两种模式默认都不会修改文件关联。
+图形安装程序的两种模式都会在检测到当前编辑器的标准打开命令时，默认勾选 **双击文件时也等紧凑标题栏就绪后再显示窗口**。点击 **启动编辑器**、**稍后启动** 或 **完成** 即可应用选择。取消勾选或直接关闭提示框可保留原打开命令。安装后可按 **Ctrl + Shift + P** 运行 **Toggle File Launcher** 随时切换。
 
 - 仅作用于已通过标准命令关联到当前 Sublime Text 的文件，跳过自定义命令及其他编辑器，保留 Windows 默认应用选择。
 - 启用时调用 Windows 自带 .NET Framework 编译器在本机生成启动器，读取本机编辑器的完整多尺寸图标，在数据目录 `MirageLauncher` 中记录原命令并写入当前用户覆盖；停用或卸载时移除覆盖并保留后续更改。
