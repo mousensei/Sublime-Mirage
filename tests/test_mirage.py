@@ -370,11 +370,129 @@ class Install(unittest.TestCase):
             with self.subTest(mode=mode):
                 m.install(self.root, mode)
                 prefs = m.decode(self.prefs.read_bytes())
-                self.assertEqual(prefs["hot_exit"], "disabled")
-                self.assertIs(prefs["hot_exit_projects"], False)
-                self.assertIs(prefs["close_windows_when_empty"], True)
+                self.assertEqual(prefs["hot_exit"], "disabled" if mode == "full" else "always")
+                self.assertIs(prefs["hot_exit_projects"], mode != "full")
+                self.assertIs(prefs["close_windows_when_empty"], mode == "full")
                 m.uninstall(self.root)
                 self.assertEqual(self.prefs.read_bytes(), original)
+
+    def test_legacy_upgrade_and_switch(self):
+        m.install(self.root, "full")
+        backup = self.root / m.STATE
+        (backup / "profile.txt").unlink()
+        java = self.user / "LSP-jdtls.sublime-settings"
+        old = m.decode(java.read_bytes())
+        old["disabled_capabilities"]["definitionProvider"] = True
+        raw = m.dump(old)
+        java.write_bytes(raw)
+        (backup / "applied" / m.USER / java.name).write_bytes(raw)
+        manifest = m.decode((backup / "manifest.json").read_bytes())
+        manifest[str(m.USER / java.name)]["after"] = m.hashlib.sha256(raw).hexdigest()
+        (backup / "manifest.json").write_bytes(m.dump(manifest))
+        prefs = m.decode(self.prefs.read_bytes())
+        prefs.update(font_size=20, custom="keep", word_wrap=False)
+        self.prefs.write_bytes(m.dump(prefs))
+        m.maintain(self.root, "full")
+        self.assertFalse(m.decode(java.read_bytes())["disabled_capabilities"]["definitionProvider"])
+        m.maintain(self.root, "full")
+        self.assertEqual(m.decode(self.prefs.read_bytes())["font_size"], 20)
+        self.assertFalse(m.decode(self.prefs.read_bytes())["word_wrap"])
+        m.maintain(self.root, "appearance")
+        self.assertFalse(java.exists())
+        self.assertNotIn("hot_exit", m.decode(self.prefs.read_bytes()))
+        self.assertTrue((self.user / "CompactWindowFrame.py").exists())
+        m.uninstall(self.root)
+        self.assertEqual(m.decode(self.prefs.read_bytes()), dict(m.decode(self.orig), font_size=20,
+                                                                custom="keep", word_wrap=False))
+
+    def test_switch_roundtrip_and_repair(self):
+        m.install(self.root, "appearance")
+        plugin = self.user / "CompactWindowFrame.py"
+        plugin.unlink()
+        m.maintain(self.root, "full")
+        self.assertTrue(plugin.exists())
+        self.assertTrue((self.user / "MirageJdtls.py").is_file())
+        m.maintain(self.root, "appearance")
+        self.assertFalse((self.user / "MirageJdtls.py").exists())
+        m.uninstall(self.root)
+        self.assertEqual(self.prefs.read_bytes(), self.orig)
+
+    def test_update_rollback_on_write_failure(self):
+        m.install(self.root, "appearance")
+        def snapshot():
+            return {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        before = snapshot()
+        write = m.atomic
+        def fail(path, data):
+            if path == self.prefs and data and b'word_wrap' in data:
+                raise OSError("simulated failure")
+            write(path, data)
+        with patch.object(m, "atomic", side_effect=fail), self.assertRaises(OSError):
+            m.maintain(self.root, "full")
+        self.assertEqual(before, snapshot())
+
+    def test_maintenance_protects_files_and_newer_versions(self):
+        m.install(self.root, "full")
+        plugin = self.user / "CompactWindowFrame.py"
+        plugin.write_bytes(b"local")
+        with self.assertRaisesRegex(ValueError, "Custom file"):
+            m.maintain(self.root, "appearance")
+        self.assertEqual(plugin.read_bytes(), b"local")
+        (self.root / m.STATE / "profile.txt").write_text("9.0.0 full")
+        with self.assertRaisesRegex(ValueError, "newer"):
+            m.maintain(self.root, "full")
+
+    def test_legacy_appearance_restores_session_preferences(self):
+        self.prefs.write_bytes(m.dump({"hot_exit": "always", "close_windows_when_empty": False}))
+        m.install(self.root, "appearance")
+        backup = self.root / m.STATE
+        (backup / "profile.txt").unlink()
+        prefs = m.decode(self.prefs.read_bytes())
+        prefs.update(hot_exit="disabled", hot_exit_projects=False, close_windows_when_empty=True)
+        raw = m.dump(prefs)
+        self.prefs.write_bytes(raw)
+        (backup / "applied" / m.USER / m.PREFS).write_bytes(raw)
+        manifest = m.decode((backup / "manifest.json").read_bytes())
+        manifest[str(m.USER / m.PREFS)]["after"] = m.hashlib.sha256(raw).hexdigest()
+        (backup / "manifest.json").write_bytes(m.dump(manifest))
+        prefs["font_size"] = 19
+        self.prefs.write_bytes(m.dump(prefs))
+        m.maintain(self.root, "appearance")
+        result = m.decode(self.prefs.read_bytes())
+        self.assertEqual(result["hot_exit"], "always")
+        self.assertFalse(result["close_windows_when_empty"])
+        self.assertNotIn("hot_exit_projects", result)
+        self.assertEqual(result["font_size"], 19)
+        self.assertFalse(m.decode((self.user / "MirageWindow.sublime-settings").read_bytes())["close_folder_on_last_tab"])
+
+    def test_new_key_conflict_during_switch(self):
+        m.install(self.root, "appearance")
+        keys = self.user / m.KEYS
+        custom = {"keys": ["alt+/"], "command": "custom"}
+        keys.write_bytes(m.dump(m.decode(keys.read_bytes()) + [custom]))
+        m.maintain(self.root, "full")
+        bindings = m.decode(keys.read_bytes())
+        self.assertIn(custom, bindings)
+        self.assertNotIn("auto_complete", [item["command"] for item in bindings])
+        m.uninstall(self.root)
+        self.assertEqual(m.decode(keys.read_bytes()), [custom])
+
+    def test_launcher_refresh_obeys_recorded_hash(self):
+        folder = self.root / "MirageLauncher"
+        folder.mkdir()
+        exe = folder / "MirageOpen.exe"
+        state = folder / "state.json"
+        exe.write_bytes(b"old")
+        info = {"sha256": m.hashlib.sha256(b"old").hexdigest(), "command": "keep", "before": "original"}
+        state.write_bytes(m.dump(info))
+        args = (self.root, {str(m.USER / "MirageLauncher.py"): {}}, {"starter": (None, b"new", False)}, "starter")
+        changes = {}
+        m.refresh_launcher(*args, changes)
+        self.assertEqual(changes[exe], (b"old", b"new"))
+        self.assertEqual(m.decode(changes[state][1]), dict(info, sha256=m.hashlib.sha256(b"new").hexdigest()))
+        exe.write_bytes(b"local")
+        with self.assertRaisesRegex(ValueError, "Custom file"):
+            m.refresh_launcher(*args, {})
 
     def test_manual_formatting(self):
         ruff = self.user / "LSP-ruff.sublime-settings"
@@ -395,6 +513,10 @@ class Install(unittest.TestCase):
         self.assertIs(prefs["auto_complete_include_snippets_when_typing"], False)
         for path in self.user.glob("LSP-*.sublime-settings"):
             caps = m.decode(path.read_bytes())["disabled_capabilities"]
+            self.assertIs(caps["definitionProvider"], False)
+            self.assertIs(caps["referencesProvider"], False)
+            for provider in ("renameProvider", "hoverProvider", "diagnosticProvider"):
+                self.assertIs(caps[provider], True)
             self.assertFalse(caps.get("documentFormattingProvider"))
             self.assertFalse(caps.get("documentRangeFormattingProvider"))
             self.assertTrue(caps["documentOnTypeFormattingProvider"])

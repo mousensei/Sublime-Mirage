@@ -143,16 +143,17 @@ class MirageOpen {
         if((ex&Layered)!=0 || !SetProp(w,Starting,new IntPtr(2)))return;
         bool deferred=false, published=false;
         try {
+            // Mask the editor before DWM calls, which can block through the first paint.
+            deferred=(ex&(ToolWindow|AppWindow))==0 && !IsWindowVisible(w)
+                && SetProp(w,DeferredTab,new IntPtr(1));
+            SetWindowLongW(w,ExStyle,ex|Layered|(deferred?ToolWindow:0));
+            if((GetWindowLongW(w,ExStyle)&Layered)==0 || !SetLayeredWindowAttributes(w,0,0,2))return;
             // DWM can replay the original title bar during its opening
             // transition even after the editor becomes fully transparent.
             int disable=1;
             DwmSetWindowAttribute(w,NoTransitions,ref disable,4);
             DwmSetWindowAttribute(w,NonClientRendering,ref disable,4);
             Interlocked.Exchange(ref coverTarget,w);
-            deferred=(ex&(ToolWindow|AppWindow))==0 && !IsWindowVisible(w)
-                && SetProp(w,DeferredTab,new IntPtr(1));
-            SetWindowLongW(w,ExStyle,ex|Layered|(deferred?ToolWindow:0));
-            if((GetWindowLongW(w,ExStyle)&Layered)==0 || !SetLayeredWindowAttributes(w,0,0,2))return;
             // A window that was already visible may already have a taskbar icon.
             if(!deferred)StartupIcons(w,false);
             if(coverThread==null)PrepareCover(clock);
@@ -180,8 +181,11 @@ class MirageOpen {
             if(Own(w,pid) && GetProp(w,Starting)!=IntPtr.Zero) {
                 int normal=0;
                 DwmSetWindowAttribute(w,NonClientRendering,ref normal,4);
-                if(GetProp(w,Ready)!=IntPtr.Zero && clock.ElapsedMilliseconds<TimeoutMs)
+                if(GetProp(w,Ready)==new IntPtr(2) && clock.ElapsedMilliseconds<TimeoutMs){
+                    // Commit the compact non-client area while the native frame is still hidden.
                     RedrawWindow(w,IntPtr.Zero,IntPtr.Zero,0x581);
+                    DwmFlush();
+                }
                 int style=GetWindowLongW(w,ExStyle);
                 if((style&Layered)!=0)SetLayeredWindowAttributes(w,0,255,2);
                 SetWindowLongW(w,ExStyle,style&~(Layered|(deferred&&!published?ToolWindow:0)));

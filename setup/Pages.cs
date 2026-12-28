@@ -19,23 +19,33 @@ namespace MirageSetup
             g.Clear(Art.Bg);
             Art.Init(g,scale);
             Art.Landscape(g);
-            if(page==ScreenMode.Select || page==ScreenMode.Restore){
+            if(page==ScreenMode.Select || page==ScreenMode.Restore || page==ScreenMode.Manage){
                 if(page==ScreenMode.Select){
-                    Title(g,"选择安装方式",profile.Need==Requirement.Editor?
+                    Title(g,profile.Installed?"切换安装模式":"选择安装方式",profile.Installed?
+                        (profile.SameVersion?"切换时保留个人设置和原始备份。":"切换时将一并更新到 v"+Profile.ReleaseVersion+"，保留原始备份。"):profile.Need==Requirement.Editor?
                         "将从官网下载评估版。持续使用 Sublime Text 需购买许可。":
                         "安装前自动备份配置，以后可用本程序还原。");
-                    Art.Label(g,appearance?"关闭最后一个标签时关窗，重启不恢复标签。保留换行、编码和语言服务设置。":"Alt + / 补全，Ctrl + Alt + L 格式化。关闭诊断提示和定义跳转。",
+                    Art.Label(g,appearance?"保留会话恢复、关闭窗口、自动换行与代码补全设置。":"隐藏诊断提示，关闭最后一个标签时关窗，重启不恢复标签。",
                         322,286,510,28,13,appearance?Art.Dim:Art.Gold);
+                }else if(page==ScreenMode.Manage){
+                    Title(g,"管理 Sublime Mirage","已安装 "+profile.VersionLabel+"    /    当前模式为"+(profile.IsAppearance?"仅外观":"完整体验"));
+                    Art.Box(g,322,110,500,123,10,Art.Panel,Art.Stroke);
+                    string heading=profile.Newer?"当前版本较新":profile.SameVersion?"修复当前安装":"更新至 v"+Profile.ReleaseVersion;
+                    Art.Label(g,heading,343,124,450,33,17,Art.Text,true);
+                    string details=profile.Newer?"为保护现有配置，此安装程序不会降级。":
+                        "保留当前模式、个人设置和首次安装前的备份。\n"+(profile.IsAppearance?
+                        "仅外观模式将沿用原有会话与退出设置。":"支持跳转定义和查找引用，继续隐藏自动提示。");
+                    Art.Label(g,details,343,160,455,59,14,Art.Dim,false,false,true);
                 }else{
                     Title(g,"卸载并还原","此目录已经安装过 Sublime Mirage。");
                     Art.Box(g,322,110,500,184,10,Art.Panel,Art.Stroke);
                     Art.Label(g,"将恢复安装前的配置",342,125,450,32,17,Art.Text,true);
                     Art.Label(g,"保留 Sublime Text、Package Control 和字体。\n安装后手动修改的设置会尽量保留。\n还原后，原备份仍保存在数据目录中。",
                         342,161,455,83,14,Art.Dim,false,false,true);
-                    Art.Label(g,"如需更换安装方式，请先还原，再重新运行安装程序。",342,246,459,32,13,Art.Gold);
+                    Art.Label(g,"如需更改编辑习惯，返回后选择“切换安装模式”即可。",342,246,459,32,13,Art.Gold);
                 }
                 Art.Line(g,Art.Stroke,1,322,321,822,321);
-                bool ok=profile.Need==Requirement.Ready;
+                bool ok=profile.Need==Requirement.Ready && !profile.Newer;
                 var tint=ok?Art.Mint:Art.Gold;
                 Art.Disc(g,tint,332,348,8);
                 if(ok) Art.Line(g,Art.Panel,1.8f,328,348,331,351,336,345);
@@ -61,21 +71,21 @@ namespace MirageSetup
                     Art.Label(g,steps[i],373,120+76*i,445,60,14,Art.Text,false,false,true);
                 }
             }else if(page==ScreenMode.Progress){
-                Title(g,restoring?"正在还原配置":"正在安装","请保持此窗口打开，暂时不要启动 Sublime Text。");
+                Title(g,restoring?"正在还原配置":maintaining?"正在更新配置":"正在安装","请保持此窗口打开，暂时不要启动 Sublime Text。");
                 Art.Label(g,stage,322,200,375,36,16,Art.Text,true);
                 Art.Label(g,percent+"%",737,200,84,36,20,Art.Gold,true,true);
                 Art.Box(g,323,251,496,10,5,Art.Stroke,Color.Transparent);
                 if(percent>0) Art.Box(g,323,251,Math.Max(10,496*percent/100),10,5,Art.Gold,Color.Transparent);
-                if(!restoring)Art.Label(g,FirstRunPrompt.Tip,322,288,498,70,14,Art.Dim,false,false,true);
+                if(!restoring && !maintaining)Art.Label(g,FirstRunPrompt.Tip,322,288,498,70,14,Art.Dim,false,false,true);
             }else{
                 bool ok=page==ScreenMode.Done;
                 Color ink=ok?Art.Mint:Art.Gold;
                 Art.Disc(g,Color.FromArgb(30,ink),353,72,31);
                 if(ok)Art.Line(g,ink,3.5f,340,72,350,82,367,62);
                 else Art.Label(g,"!",323,40,60,62,32,ink,true,true);
-                Art.Label(g,ok?(restoring?"已还原原有配置":"配置安装完成"):"操作未完成",319,122,501,50,25,Art.Text,true);
+                Art.Label(g,ok?(restoring?"已还原原有配置":maintaining?"配置已更新":"配置安装完成"):"操作未完成",319,122,501,50,25,Art.Text,true);
                 string desc=ok?(restoring?"现在可以重新打开 Sublime Text。备份已在数据目录中归档。":
-                    (started?"已启动 Sublime Text。\n":"请打开 Sublime Text。\n")+FirstRunPrompt.Tip):message;
+                    maintaining?"当前模式为"+(appearance?"仅外观":"完整体验")+"。请重新打开 Sublime Text。":(started?"已启动 Sublime Text。\n":"请打开 Sublime Text。\n")+FirstRunPrompt.Tip):message;
                 Art.Label(g,desc,321,178,500,ok?86:203,15,Art.Dim,false,false,true);
                 if(ok){
                     Art.Label(g,message,321,270,500,85,13,Art.Gold,false,false,true);

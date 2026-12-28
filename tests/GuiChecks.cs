@@ -132,14 +132,10 @@ class GuiChecks
             method.Invoke(form,new object[]{new PaintEventArgs(g,form.ClientRectangle)});
             g.ResetTransform();
             foreach(Control c in form.Controls){
-                bool hidden = form.page==ScreenMode.Progress ||
-                    ((c==form.full || c==form.theme) && form.page!=ScreenMode.Select) ||
-                    (c==form.help && (form.help.Text=="" || form.page==ScreenMode.Help)) ||
-                    (c==form.launch && form.page!=ScreenMode.Select) ||
-                    (c==form.change && form.page!=ScreenMode.Select && form.page!=ScreenMode.Restore) ||
-                    (c==form.repair && form.page!=ScreenMode.Restore) ||
-                    (c==form.back && form.page==ScreenMode.Done);
-                if(!hidden)c.DrawToBitmap(bmp,c.Bounds);
+                // Visible also depends on the hidden parent; inspect the control's own flag.
+                var state=typeof(Control).GetMethod("GetState",System.Reflection.BindingFlags.Instance|
+                    System.Reflection.BindingFlags.NonPublic);
+                if((bool)state.Invoke(c,new object[]{2}))c.DrawToBitmap(bmp,c.Bounds);
             }
             bmp.Save(Path.Combine(Out,file+".png"),ImageFormat.Png);
         }
@@ -160,7 +156,21 @@ class GuiChecks
             Check(win.primary.Text=="下载并安装","manager-only UI");
             Picture(win,"need");
             win.SetPage(ScreenMode.Help);Picture(win,"guide");
-            data.Need=Requirement.Ready;data.MissingManager=false;data.Installed=true;win.RefreshStatus();Picture(win,"restore");
+            data.Need=Requirement.Ready;data.MissingManager=false;data.Installed=true;
+            data.Editor="sublime_text.exe";
+            win.RefreshStatus();
+            Check(win.page==ScreenMode.Manage && win.primary.Text=="立即更新","legacy maintenance");
+            Picture(win,"manage");
+            win.Choose(true);win.SetPage(ScreenMode.Select);Picture(win,"switch");
+            Check(win.primary.Text=="更新并切换" && win.primary.Enabled,"switch");
+            win.Choose(false);
+            Check(!win.primary.Enabled,"no-op switch");
+            win.SetPage(ScreenMode.Restore);Picture(win,"restore");
+            Check(win.AcceptButton==win.back,"safe restore default");
+            data.InstalledVersion=new Version(9,0,0);
+            win.RefreshStatus();
+            Check(win.primary.Text=="重新检测" && !win.switchMode.Enabled,"no downgrade");
+            data.InstalledVersion=null;data.Editor=null;
             win.SetPage(ScreenMode.Progress);win.percent=63;win.stage="正在安装主题和窗口助手";Picture(win,"progress");
             win.SetPage(ScreenMode.Done);Picture(win,"done");
         }
@@ -201,12 +211,30 @@ class GuiChecks
         string prefs=Path.Combine(folder,"Packages","User","Preferences.sublime-settings");
         string original="{/* test */\"font_size\":12,}";
         File.WriteAllText(prefs,original);
-        foreach(var mode in new[]{"full","uninstall","appearance","uninstall"}){
+        data.Evaluate(22621,false,true);
+        using(var win=new Setup(data,1f)){
+            Check(win.appearance && win.theme.Text.Contains("推荐"),"existing profile recommendation");
+            Picture(win,"existing");
+        }
+        string backup=Path.Combine(folder,"Sublime-Mirage-Backup");
+        foreach(var mode in new[]{"full","update-full","update-appearance","update-full","uninstall","appearance","uninstall"}){
+            bool full=mode.EndsWith("full");
             int step=0,events=0;
             Engine.Run(folder,mode,(n,t)=>{Check(n>=step,"regression "+n);step=n;events++;});
             data.Evaluate(22621,false,true);
             Check(data.Installed==(mode!="uninstall"),"backup");
             if(data.Installed){
+                Check(data.SameVersion && data.IsAppearance==!full,"profile info");
+                using(var win=new Setup(data,1f)){
+                    Check(win.primary.Text=="修复安装" && win.appearance==!full,"repair");
+                    if(full)Picture(win,"maintenance");
+                }
+                if(mode=="full" || mode=="appearance"){
+                    // Legacy backups had no profile.txt. Detect the mode from managed files.
+                    File.Delete(Path.Combine(backup,"profile.txt"));
+                    data.Evaluate(22621,false,true);
+                    Check(data.InstalledVersion==null && data.IsAppearance==!full,"legacy mode");
+                }
                 string settings=File.ReadAllText(prefs);
                 Check(settings.Contains("\"theme\": \"ayu-mirage.sublime-theme\"") &&
                     settings.Contains("\"color_scheme\": \"ayu-mirage.sublime-color-scheme\""),"offline theme settings");
@@ -216,17 +244,17 @@ class GuiChecks
                 using(var zip=new System.IO.Compression.ZipArchive(stream))
                     Check(zip.GetEntry("ayu-mirage.sublime-theme")!=null && zip.GetEntry("LICENSE")!=null &&
                         zip.GetEntry("ayu-mirage.sublime-color-scheme")!=null,"Ayu theme and license");
-                Check(settings.Contains("\"close_windows_when_empty\": true"),"last tab closes window");
-                Check(settings.Contains("\"hot_exit\": \"disabled\""),"no session restore");
-                Check(settings.Contains("\"hot_exit_projects\": false"),"prompt for project changes");
+                Check(settings.Contains("\"close_windows_when_empty\": true")==full,"last tab closes window");
+                Check(settings.Contains("\"hot_exit\": \"disabled\"")==full,"no session restore");
+                Check(settings.Contains("\"hot_exit_projects\": false")==full,"prompt for project changes");
             }
             Check(step==100 && events>30,"progress");
-            Check(File.Exists(Path.Combine(folder,"Packages","User","LSP.sublime-settings"))==(mode=="full"),"preset");
+            Check(File.Exists(Path.Combine(folder,"Packages","User","LSP.sublime-settings"))==full,"preset");
             string userDir=Path.GetDirectoryName(prefs);
-            Check(File.Exists(Path.Combine(userDir,"LSP-ruff.sublime-settings"))==(mode=="full"),"Ruff profile");
+            Check(File.Exists(Path.Combine(userDir,"LSP-ruff.sublime-settings"))==full,"Ruff profile");
             string keymap=Path.Combine(userDir,"Default (Windows).sublime-keymap");
-            Check((File.Exists(keymap) && File.ReadAllText(keymap).Contains("ctrl+alt+l"))==(mode=="full"),"format key");
-            Check((File.Exists(keymap) && File.ReadAllText(keymap).Contains("alt+/"))==(mode=="full"),"completion key");
+            Check((File.Exists(keymap) && File.ReadAllText(keymap).Contains("ctrl+alt+l"))==full,"format key");
+            Check((File.Exists(keymap) && File.ReadAllText(keymap).Contains("alt+/"))==full,"completion key");
             foreach (string plugin in new[]{"MirageRoundEnd.py","MirageSavePrompt.py","MirageLauncher.py",
                                             @"CompactFrameSupport\MirageOpen.cs",@"CompactFrameSupport\launcher.py",
                                             @"CompactFrameSupport\Mirage.ico"})
