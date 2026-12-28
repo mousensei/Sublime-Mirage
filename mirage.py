@@ -36,6 +36,7 @@ MISSING = object()
 # Match quoted strings first, so paths, escaped quotes and URLs remain intact.
 TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|//[^\r\n]*|/\*.*?\*/|,(?=\s*[}\]])', re.S)
 STATE = "Sublime-Mirage-Backup"
+VERSION = "1.8.0"
 
 
 def step(value, phase):
@@ -188,22 +189,27 @@ def shortcut_taken(current, binding):
     return False
 
 
-def prepare(root, mode):
+def prepare(root, mode, originals=None):
     plan = {}
+
+    def prior(name):
+        if originals is not None and str(name) in originals:
+            return originals[str(name)]
+        return read(target(root, name))
 
     def add(name, data, original=MISSING):
         # Preserve the same snapshot that was used to compute a settings merge.
         managed = original is not MISSING
         if not managed:
             path = target(root, name)
-            original = read(path)
+            original = prior(name)
             if original is not None and original != data:
                 raise ValueError("Custom file already exists. Move it aside first: " + str(path))
         if original != data:
             plan[str(name)] = (original, data, managed)
 
     def settings(name, changes):
-        raw = read(target(root, USER / name))
+        raw = prior(USER / name)
         current = decode(raw) if raw is not None else {}
         if not isinstance(current, dict):
             raise ValueError("Expected settings object: " + name)
@@ -233,8 +239,8 @@ def prepare(root, mode):
             ".sublime-theme",
             ".sublime-color-scheme",
         }:
-            if f.name == "Tab Context.sublime-menu" and (root / USER / f.name).exists():
-                raw = target(root, USER / f.name).read_bytes()
+            if f.name == "Tab Context.sublime-menu" and prior(USER / f.name) is not None:
+                raw = prior(USER / f.name)
                 tabs = decode(raw)
                 if not isinstance(tabs, list):
                     raise ValueError("Invalid Tab Context menu")
@@ -245,7 +251,7 @@ def prepare(root, mode):
             else:
                 add(USER / f.relative_to(BASE / "preset"), f.read_bytes())
     if FROZEN:
-        if (root / "MirageRuntime").exists() and any((root / "MirageRuntime").iterdir()):
+        if originals is None and (root / "MirageRuntime").exists() and any((root / "MirageRuntime").iterdir()):
             raise ValueError("MirageRuntime already exists. Uninstall previous release first.")
         runtime = Path(sys.executable).parent
         for f in sorted(runtime.rglob("*")):
@@ -264,11 +270,13 @@ def prepare(root, mode):
                     manager["build"](source, output, editor)
                     payload = output.read_bytes()
             except (OSError, ValueError, subprocess.SubprocessError):
+                if originals is not None and str(Path("MirageRuntime/MirageStart.exe")) in originals:
+                    raise ValueError("Cannot rebuild startup helper")
                 print("Startup helper unavailable")
             else:
                 add(Path("MirageRuntime/MirageStart.exe"), payload)
                 print("@starter", hashlib.sha256(payload).hexdigest())
-    keymap = read(target(root, USER / KEYS))
+    keymap = prior(USER / KEYS)
     current = decode(keymap) if keymap is not None else []
     if not isinstance(current, list):
         raise ValueError("Bad keymap")
@@ -287,7 +295,9 @@ def prepare(root, mode):
         add(USER / KEYS, dump(updated), keymap)
     settings(PC, COMMON + (FULL if mode == "full" else []))
     settings("LocalizedMenu.sublime-settings", {"locale": "zh_CN"})
-    settings("MirageWindow.sublime-settings", {"status_bar": False, "minimap": False})
+    settings("MirageWindow.sublime-settings", {
+        "status_bar": False, "minimap": False, "close_folder_on_last_tab": mode == "full",
+    })
     prefs = {
         "color_scheme": "ayu-mirage.sublime-color-scheme",
         "theme": "ayu-mirage.sublime-theme",
@@ -299,9 +309,6 @@ def prepare(root, mode):
         "caret_extra_top": 2,
         "caret_extra_bottom": 2,
         "compact_window_frame": True,
-        "close_windows_when_empty": True,
-        "hot_exit": "disabled",
-        "hot_exit_projects": False,
         "themed_title_bar": False,
         "ui_native_titlebar": True,
     }
@@ -315,6 +322,7 @@ def prepare(root, mode):
     elif not FROZEN:
         prefs["compact_window_frame"] = False
     if mode == "full":
+        prefs.update(close_windows_when_empty=True, hot_exit="disabled", hot_exit_projects=False)
         prefs.update(word_wrap=True, wrap_width=0, index_files=True, show_definitions=False)
         prefs.update(auto_complete=False, auto_complete_delay=300, auto_complete_include_snippets=True,
                      auto_complete_include_snippets_when_typing=False, auto_complete_commit_on_tab=True)
@@ -352,6 +360,184 @@ def prepare(root, mode):
     return plan
 
 
+def write_backup(staged, plan, mode):
+    entries = {}
+    for name, (old, new, managed) in plan.items():
+        if old is not None:
+            atomic(staged / "before" / name, old)
+        entries[name] = {
+            "after": hashlib.sha256(new).hexdigest(),
+            "managed": managed,
+            "existed": old is not None,
+        }
+        if managed:
+            atomic(staged / "applied" / name, new)
+    atomic(staged / "manifest.json", dump(entries))
+    atomic(staged / "profile.txt", (VERSION + " " + mode).encode("ascii"))
+
+
+def transition(before, after, current):
+    """Apply only the differences between presets, leaving subsequent user changes alone."""
+    if before == current:
+        return after
+    if isinstance(before, dict) and isinstance(current, dict) and (after is MISSING or isinstance(after, dict)):
+        desired = {} if after is MISSING else after
+        result = current.copy()
+        for key in dict.fromkeys([*before, *desired]):
+            value = transition(before.get(key, MISSING), desired.get(key, MISSING), current.get(key, MISSING))
+            if value is MISSING:
+                result.pop(key, None)
+            else:
+                result[key] = value
+        return result
+    if isinstance(before, list) and isinstance(current, list) and (after is MISSING or isinstance(after, list)):
+        desired = [] if after is MISSING else after
+        result = [v for v in current if v not in before or v in desired]
+        for item in desired:
+            if item in before or item in result:
+                continue
+            if isinstance(item, dict) and item.get("keys") and "command" in item and shortcut_taken(result, item):
+                continue
+            result.append(item)
+        return result
+    return current
+
+
+def update_settings(name, applied, desired, actual):
+    before = decode(applied)
+    current = decode(actual)
+    after = decode(desired) if desired is not None else MISSING
+    if Path(name).name == PREFS:
+        current.pop("mirage_frame_ready", None)
+        for key, value in before.pop("mirage_pending_assets", {}).items():
+            if key not in current.get("mirage_pending_assets", {}):
+                before[key] = value
+        current.pop("mirage_pending_assets", None)
+    result = transition(before, after, current)
+    return desired if result == after else dump(result)
+
+
+def maintain(root, mode):
+    """Prepare the replacement against the original files, then commit with a recovery point."""
+    step(31, "check")
+    backup = root / STATE
+    if backup.resolve() != backup.absolute():
+        raise ValueError("Linked backup")
+    metadata = backup / "profile.txt"
+    if metadata.exists():
+        version, installed = metadata.read_text(encoding="ascii").split()
+        if tuple(map(int, version.split("."))) > tuple(map(int, VERSION.split("."))):
+            raise ValueError("Already installed a newer version")
+        if installed not in ("full", "appearance"):
+            raise ValueError("Invalid profile")
+    entries = decode((backup / "manifest.json").read_bytes())
+    if not isinstance(entries, dict) or not entries or mode not in ("full", "appearance"):
+        raise ValueError("Invalid installation record")
+    originals, snapshot = {}, {}
+    for name, entry in entries.items():
+        path = target(root, name)
+        if path == root / AYU:
+            continue  # Package Control may have updated the bundled third-party theme.
+        if not FROZEN and path.is_relative_to(root / "MirageRuntime"):
+            raise ValueError("Use the Windows installer to update this runtime")
+        actual = read(path)
+        if actual is not None and not entry["managed"] and hashlib.sha256(actual).hexdigest() != entry["after"]:
+            raise ValueError("Custom file already exists: " + name)
+        snapshot[name] = actual
+        originals[name] = (backup / "before" / name).read_bytes() if entry["existed"] else None
+
+    plan = prepare(root, mode, originals)
+    starter = str(Path("MirageRuntime/MirageStart.exe"))
+    if starter in originals and starter not in plan:
+        raise ValueError("Cannot rebuild startup helper")
+    changes = {}
+    for name in dict.fromkeys([*plan, *originals]):
+        if name in plan:
+            old, desired, _ = plan[name]
+        else:
+            old = desired = originals[name]
+        actual = snapshot.get(name, old)
+        if name in originals and entries[name]["managed"] and actual is not None:
+            applied = (backup / "applied" / name).read_bytes()
+            if hashlib.sha256(applied).hexdigest() != entries[name]["after"]:
+                raise ValueError("Invalid applied settings: " + name)
+            if actual != applied:
+                desired = update_settings(name, applied, desired, actual)
+        if desired != actual:
+            changes[target(root, name)] = actual, desired
+
+    refresh_launcher(root, entries, plan, starter, changes)
+    commit_update(root, backup, plan, mode, changes)
+
+
+def refresh_launcher(root, entries, plan, starter, changes):
+    # Both entry points use the same launcher template. Keep the existing association.
+    state = root / "MirageLauncher/state.json"
+    if state.exists() and starter in plan and str(USER / "MirageLauncher.py") in entries:
+        exe = state.with_name("MirageOpen.exe")
+        if any(p.resolve() != p.absolute() for p in (state, exe)):
+            raise ValueError("Linked launcher")
+        record = state.read_bytes()
+        info = decode(record)
+        if not isinstance(info, dict) or not info.get("sha256") or not info.get("command"):
+            raise ValueError("Invalid launcher record")
+        payload = read(exe)
+        if payload is not None and hashlib.sha256(payload).hexdigest() != info["sha256"]:
+            raise ValueError("Custom file already exists: " + str(exe))
+        updated = plan[starter][1]
+        info["sha256"] = hashlib.sha256(updated).hexdigest()
+        changes[exe] = payload, updated
+        changes[state] = record, dump(info)
+
+
+def commit_update(root, backup, plan, mode, changes):
+    step(38, "backup")
+    pending = Path(tempfile.mkdtemp(prefix=STATE + "-pending-", dir=root))
+    # Archive the previous manifest and originals just as uninstall does.
+    previous = backup.with_name(STATE + "-" + str(time.time_ns()))
+    staged = pending / "next"
+    written = []
+    cleanup = True
+    archived = False
+    try:
+        write_backup(staged, plan, mode)
+        for path, (actual, _) in changes.items():
+            if actual is not None:
+                atomic(pending / "rollback" / path.relative_to(root), actual)
+        step(44, "write")
+        try:
+            for i, (path, (actual, desired)) in enumerate(changes.items(), 1):
+                if read(path) != actual:
+                    raise ValueError("Changed during installation: " + str(path))
+                atomic(path, desired)
+                written.append(path)
+                if i % 16 == 0 or i == len(changes):
+                    step(44 + 54 * i // len(changes), "write")
+            backup.rename(previous)
+            archived = True
+            staged.rename(backup)
+        except BaseException:
+            cleanup = False
+            if archived:
+                previous.rename(backup)
+            incomplete = []
+            for path in reversed(written):
+                try:
+                    if read(path) != changes[path][1]:
+                        incomplete.append(path)
+                    else:
+                        atomic(path, changes[path][0])
+                except OSError:
+                    incomplete.append(path)
+            if incomplete:
+                raise ValueError("Rollback incomplete. Recovery files: " + str(pending))
+            cleanup = True
+            raise
+    finally:
+        if cleanup:
+            shutil.rmtree(pending, ignore_errors=True)
+
+
 def install(root, mode):
     step(31, "check")
     backup = root / STATE
@@ -364,21 +550,9 @@ def install(root, mode):
         raise ValueError("In Sublime: Ctrl+Shift+P > Install Package Control. Exit Sublime, then retry.")
     plan = prepare(root, mode)
     step(38, "backup")
-    entries = {}
-    # Publish the restore point only after every original has been backed up.
     with tempfile.TemporaryDirectory(prefix=STATE + "-pending-", dir=root) as tmp:
         staged = Path(tmp)
-        for name, (old, new, managed) in plan.items():
-            if old is not None:
-                atomic(staged / "before" / name, old)
-            entries[name] = {
-                "after": hashlib.sha256(new).hexdigest(),
-                "managed": managed,
-                "existed": old is not None,
-            }
-            if managed:
-                atomic(staged / "applied" / name, new)
-        atomic(staged / "manifest.json", dump(entries))
+        write_backup(staged, plan, mode)
         staged.rename(backup)
     written = set()
     try:
@@ -477,7 +651,7 @@ def main():
         runpy.run_path(str(Path(sys._MEIPASS) / "controls.pyw"), run_name="__main__")
         return
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["full", "appearance", "uninstall", "launcher"])
+    parser.add_argument("mode", choices=["full", "appearance", "uninstall", "launcher", "update-full", "update-appearance"])
     parser.add_argument("--data", type=Path, help="Sublime data directory containing Packages")
     args = parser.parse_args()
     if sys.platform != "win32" or sys.getwindowsversion().build < 22000:
@@ -485,7 +659,7 @@ def main():
     root = (args.data or Path(os.environ["APPDATA"]) / "Sublime Text").resolve()
     if not (root / "Packages").is_dir():
         raise ValueError("Start Sublime Text 4 once first. Missing " + str(root))
-    if not args.data or root == (Path(os.environ["APPDATA"]) / "Sublime Text").resolve():
+    if args.mode.startswith("update-") or not args.data or root == (Path(os.environ["APPDATA"]) / "Sublime Text").resolve():
         processes = subprocess.check_output(
             [
                 str(Path(os.environ["SystemRoot"]) / "System32/tasklist.exe"),
@@ -499,6 +673,8 @@ def main():
             raise ValueError("Save your documents and exit Sublime Text before continuing.")
     if args.mode == "uninstall":
         uninstall(root)
+    elif args.mode.startswith("update-"):
+        maintain(root, args.mode[7:])
     elif args.mode == "launcher":
         if not (root / STATE / "manifest.json").is_file():
             raise ValueError("No active Mirage installation")

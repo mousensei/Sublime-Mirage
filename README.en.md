@@ -4,7 +4,7 @@
   <p><strong>One-click Windows 11 x64 installer for Sublime Text 4 with a compact Ayu Mirage Chinese preset, automatic backup, and one-click restore</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.7.9-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.8.0-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -41,22 +41,23 @@
 - **Compact Tab Strip & Dark Menus**: Integrates the menu dropdown and window buttons into the tab row with matching dark context menus. Status bar and minimap start hidden and remember your choice once toggled in **View**.
 - **Bundled Ayu Mirage & Depth-Colored Brackets**: Ships with Ayu 6.2.1 pre-installed so there is no wait on first launch. Parentheses, brackets, and braces each cycle independently through six nesting colors while ignoring strings and comments.
 - **Windows Light Mode Support**: The installer, folder picker, startup notices, native title bars (when split or toggled), standard Sublime dialog title bars, single-file **Save Changes?** prompts, and standard single-button messages all stay dark even when Windows uses Light Mode.
-- **Rounded Carets & Calm Editing Defaults**: Smooth fading rounded carets across line ends, inline positions, multiple cursors, and reversed selections; hot exit is disabled and closing the last tab closes its window cleanly.
+- **Rounded Carets & Calm Editing Defaults**: Smooth fading rounded carets across line ends, inline positions, multiple cursors, and reversed selections. Full mode disables hot exit and closes the window with its last tab. Appearance preserves existing behavior.
 - **Safe Merging & One-Click Restore**: Merges settings, package lists, and key bindings safely, stops on conflicting custom files for manual review, and restores cleanly while preserving your editor and third-party packages.
 
 ## Profiles: Full vs. Appearance
 
-> **Choose Appearance to keep your current development setup.** Full mode modifies global LSP preferences and disables capabilities such as rename, go-to-definition, and references on the listed servers (servers may still analyze documents in the background). Java requires a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls), and some adapters may prompt for Node.js.
+> **Choose Appearance to keep your current development setup.** Full mode modifies global LSP preferences and allows manual definition and reference lookups where supported. Rename, hover popups and diagnostic hints remain disabled. Servers may still analyze files in the background. Java requires a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls), and some adapters may prompt for Node.js.
 
 In Full mode, Mirage retries each LSP-jdtls dependency download up to twice during installation or updates if TLS ends unexpectedly, the connection resets or times out, or the size differs from the advertised length. Certificate verification stays enabled. If repeated failures disable Java support in the current window, restore connectivity, press **Ctrl + Shift + P**, run **LSP: Enable Language Server In Project**, and select **LSP-jdtls**.
 
-| Feature | Full (`完整同款`) | Appearance (`仅外观`) |
+| Feature | Full (`完整体验`) | Appearance (`仅外观`) |
 | --- | :---: | :---: |
 | Ayu Mirage, A File Icon, and Simplified Chinese menus | ✓ | ✓ |
 | Compact tab controls, dark menus, and 6-color nested brackets | ✓ | ✓ |
 | Status bar and minimap hidden by default | ✓ | ✓ |
 | Rounded carets, multi-selection carets, dark save prompts and single-button messages | ✓ | ✓ |
-| Close window with its last tab; start clean without previous tabs | ✓ | ✓ |
+| Close window with its last tab and start without previous tabs | ✓ | Unchanged |
+| Go to definition and find references (server support required) | ✓ | Unchanged |
 | Word wrap at window width and ConvertToUTF8 | ✓ | Unchanged |
 | Manual completion for Java, Python, JS/TS, HTML, CSS, and JSON | ✓ | Unchanged |
 | **Ctrl + Alt + L** file formatting (with Ruff for Python) | ✓ | Unchanged |
@@ -65,7 +66,7 @@ In Full mode, Mirage retries each LSP-jdtls dependency download up to twice duri
 ## Quick Start
 
 1. Download and run **[Sublime-Mirage-Setup.exe](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** (Chinese UI; [release notes & SHA-256 checksums](https://github.com/mousensei/Sublime-Mirage/releases/latest)). No prior Sublime Text, Package Control, or Python installation is needed. If Sublime Text is running, save your files and close all windows first.
-2. Select **完整同款** (Full) or **仅外观** (Appearance). For a fresh install, click **更改位置** (Change location), pick a drive or parent folder, enter a new folder name, and click **确认位置** (Confirm) — e.g., drive D with the default name installs to `D:\Sublime Text (Mirage)`.
+2. Select **完整体验** (Full) or **仅外观** (Appearance). Both include the full visual preset. Setup recommends Appearance when it detects existing settings or keymaps. For a fresh install, click **更改位置** (Change location), pick a drive or parent folder, enter a new folder name, and click **确认位置** (Confirm) — e.g., drive D with the default name installs to `D:\Sublime Text (Mirage)`.
 3. Verify the target path and click **下载并安装** (Download and install), or **开始安装** (Install) if both components are already present.
 4. Click **启动编辑器** (Launch editor) once the theme is ready. Setup preselects the file launcher when it detects the standard open command for this editor. **稍后启动** (Launch later) also saves your choice. Stay online while Package Control installs Chinese menus, file icons, and selected language adapters. Menus may appear in English at first.
 
@@ -95,7 +96,8 @@ In Full mode, Mirage retries each LSP-jdtls dependency download up to twice duri
 | **Ctrl + Alt + Shift + T** | Toggle the native system title bar (preserves existing shortcuts; also available as **Toggle Title Bar** in the command palette) |
 | **Alt + /** and **Esc** | Request / dismiss completion manually in Full mode (auto-popups stay off; existing bindings win; untouched in Appearance mode) |
 | **Ctrl + Alt + L** | Format the entire file in Full mode (preserves existing bindings); also available via `LSP: Format File` or `LSP: Format Selection` |
-| Close last tab / top-right **×** | Closing the last tab closes that window even with a folder open; **×** closes all tabs in that window without affecting others |
+| **Ctrl + Shift + P** → **LSP: Goto Definition** / **LSP: Find References** | In Full mode, place the caret on a symbol and choose the command. Availability depends on the server and project index. |
+| Close last tab | Full mode closes the window even with a folder open. Appearance keeps your existing settings. |
 | `mirage_round_end` / `mirage_save_prompt` | Set the first key to `false` to disable rounded carets or the second to `false` to disable dark styling for save prompts and single-button messages |
 
 - **Python Completion & Formatting**: Pyright handles completion while [LSP-ruff](https://packagecontrol.io/packages/LSP-ruff) downloads Ruff on first run strictly for manual formatting (linting, quick fixes, import sorting, and format-on-save/paste/type are disabled).
@@ -106,7 +108,7 @@ In Full mode, Mirage retries each LSP-jdtls dependency download up to twice duri
 
 ### Repair Opening Files from Explorer
 
-After moving a portable copy or reinstalling, setup detects broken Sublime Text commands or obsolete Mirage launchers and prompts you to **修复打开命令** (Repair open command) or **跳过** (Skip). Existing installations can run the new installer and click **修复双击打开** (Repair opening files) on the restore page without uninstalling first (select your current `Data` folder first if moved).
+After moving a portable copy or reinstalling, setup detects broken Sublime Text commands or obsolete Mirage launchers and prompts you to **修复打开命令** (Repair open command) or **跳过** (Skip). Existing installations can run the new installer and click **修复双击打开** (Repair opening files) on the **管理 Sublime Mirage** maintenance page without uninstalling first (select your current `Data` folder first if moved).
 
 Repair points the current user's Sublime Text open command directly at the selected editor while keeping Windows default app choices and custom commands intact. Restoring the preset preserves the editor and the repaired direct command. For unassociated file types, use **Open with** in Explorer.
 
@@ -125,8 +127,16 @@ For either profile, the graphical installer preselects the launcher when it dete
 
 - **Windows Light Mode Boundaries**: Dark content moves with the single-file **Save Changes?** prompt and standard single-button Sublime Text messages, including LSP errors. The native dialog handles clicks, keyboard input, and saving. High contrast mode, unfamiliar layouts, or rendering errors fall back to native controls. Open, Save As, and other dialogs may still render light. Windows personalization, the taskbar, elevation prompts, and other apps are never modified.
 - **Backup & Merging**: Standard installs use `%APPDATA%\Sublime Text` and portable copies use their adjacent `Data` directory. Originals and rollback metadata live in `Sublime-Mirage-Backup` inside that directory (kept locally with a timestamp after rollback). Rewritten JSON settings are normalized (original comments stay in the backup), and conflicting custom theme or code files halt installation for manual review.
-- **Hot Exit Disabled**: Both profiles disable hot exit so normal restarts open clean; unsaved files still trigger save/discard/cancel prompts. Save your work before upgrading.
-- **Restore & Upgrade**: Exit Sublime Text, run **Sublime-Mirage-Setup.exe**, select the original data directory, and click **卸载并还原** (Uninstall and restore; also supports v1.0.0 script backups). Always restore before switching profiles or upgrading with a new installer. Unmodified files are restored byte-for-byte, later setting edits are preserved where possible, modified plugin files are kept with a warning, and the editor, Start menu shortcut, Package Control, third-party packages, fonts, and dev tools remain intact.
+- **Sessions**. Full mode disables hot exit. Appearance preserves your session and closing settings. Upgrading an older Appearance install rolls back the previous exit overrides where possible.
+
+### Update, switch or restore
+
+Save your work, close all Sublime Text windows, run the new **Sublime-Mirage-Setup.exe** and check the data directory. Pre-1.8 manifests do not record the exact version. Setup labels them **旧版** and infers the mode from the managed files.
+
+- **立即更新** updates v1.7.9 in place and keeps your current mode. The same version offers **修复安装** (Repair). Downgrades are blocked.
+- **切换安装模式** lets you review a different profile before applying it. Setup updates legacy installs at the same time. Conflicting local plugin edits stop the update.
+- **卸载并还原** followed by **确认还原** restores unchanged managed settings byte-for-byte and preserves subsequent edits where possible. The editor, shortcut, Package Control, third-party packages and fonts remain installed.
+- Updates stage a recovery point and attempt rollback on write failures. Previous backups are archived with timestamps. If rollback fails, preserve the Sublime-Mirage-Backup-pending-* folder and review the error.
 - **Signing & Checksums**: Automatic component setup is exclusive to the EXE; the script ZIP requires an existing editor and Package Control. Release binaries are unsigned — download only from this repository and verify against `SHA256SUMS.txt`, or inspect the source and build locally.
 
 ## Source & Tests
@@ -134,7 +144,8 @@ For either profile, the graphical installer preselects the launcher when it dete
 The Windows installer bundles a private Python runtime for the window helper. Running from source requires Windows x64 Python 3.10+ with Tk. Tested on **Windows 11 · Sublime Text Build 4215 · Ayu 6.2.1 · Python 3.12**. For portable copies, pass `--data "D:\Sublime Text\Data"` pointing to the directory containing `Packages` after closing that instance.
 
 ```powershell
-# Apply Appearance mode (use full for Full mode, uninstall to restore)
+# First install: appearance or full. Restore: uninstall.
+# For source installs use update-appearance or update-full to update or switch. Use the EXE for bundled installations.
 py -3 -I -B mirage.py appearance
 
 # Run unit tests

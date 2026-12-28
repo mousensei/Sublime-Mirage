@@ -111,6 +111,10 @@ internal static class BootstrapChecks
         profile=reopened;
         profile.Programs=Path.Combine(temp,"Shortcuts");
         Assert(profile.Installed && !profile.MissingManager,"installed");
+        Bootstrap.Install(profile,"update-full",(n,t)=>{});
+        profile.Scan();
+        Assert(profile.SameVersion && !profile.IsAppearance && target()==profile.Starter,"switch to full");
+        Assert(Bootstrap.Matches(profile.Starter,profile.StarterHash),"rebuilt launcher");
         Bootstrap.Install(profile,"uninstall",(n,t)=>{});
         Assert(target()==profile.Editor && !File.Exists(profile.Starter),"shortcut restored");
         Assert(linkProperty("IconLocation")==profile.Editor+",0","shortcut icon restored");

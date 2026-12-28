@@ -28,7 +28,43 @@ namespace MirageSetup
         internal string LaunchPath {get {
             return StarterHash!=null && File.Exists(Starter) && Bootstrap.Matches(Starter,StarterHash) ? Starter : Editor;
         }}
-        public bool Installed,MissingManager;
+        public bool Installed,MissingManager,RecommendAppearance,IsAppearance;
+        internal Version InstalledVersion;
+        internal static readonly Version CurrentVersion=Assembly.GetExecutingAssembly().GetName().Version;
+        internal static readonly Version ReleaseVersion=new Version(CurrentVersion.Major,CurrentVersion.Minor,CurrentVersion.Build);
+        internal bool Newer {get {return InstalledVersion!=null && InstalledVersion>ReleaseVersion;}}
+        internal bool SameVersion {get {return ReleaseVersion.Equals(InstalledVersion);}}
+        internal string VersionLabel {get {return InstalledVersion==null?"旧版":"v"+InstalledVersion;}}
+
+        bool ReadProfile(string backup)
+        {
+            InstalledVersion=null;
+            IsAppearance=RecommendAppearance=false;
+            try{
+                if(!Installed){
+                    string user=Path.Combine(Root,@"Packages\User");
+                    RecommendAppearance=selection!=Destination.NewPortable && !ChoosingInstall && Directory.Exists(user) &&
+                        (Directory.GetFiles(user,"*.sublime-settings").Length>0 ||
+                         Directory.GetFiles(user,"*.sublime-keymap").Length>0);
+                    return true;
+                }
+                string metadata=Path.Combine(backup,"profile.txt");
+                if(File.Exists(metadata)){
+                    var parts=File.ReadAllText(metadata).Trim().Split(' ');
+                    if(parts.Length!=2 || !Version.TryParse(parts[0],out InstalledVersion)
+                        || (parts[1]!="full" && parts[1]!="appearance"))return false;
+                    IsAppearance=parts[1]=="appearance";
+                }else{
+                    // Earlier manifests contain file paths, without an explicit mode or version.
+                    string manifest=File.ReadAllText(Path.Combine(backup,"manifest.json"));
+                    if(!manifest.TrimStart().StartsWith("{") || !manifest.Contains("\"after\""))return false;
+                    IsAppearance=!manifest.Contains("MirageJdtls.py\"") && !manifest.Contains("LSP-")
+                        && !manifest.Contains("LSP.sublime-settings\"");
+                }
+                return true;
+            }catch(IOException){return false;}
+             catch(UnauthorizedAccessException){return false;}
+        }
         enum Destination { Automatic, NewPortable, Existing }
         Destination selection;
         public Requirement Need;
@@ -147,6 +183,8 @@ namespace MirageSetup
             else if(!Installed && MissingManager)Need=Requirement.Packages;
             else if(!Installed && !profile)Need=Requirement.Profile;
             else Need=Requirement.Ready;
+            if(!ReadProfile(backup) && Need!=Requirement.Windows && Need!=Requirement.Running)
+                Need=Requirement.Incomplete;
         }
     }
 
@@ -177,6 +215,9 @@ namespace MirageSetup
 
         public static string Explain(string error)
         {
+            if (error.Contains("newer version"))return "已安装更高版本，请使用对应版本的安装程序。";
+            if (error.Contains("Recovery files"))return "未能完整回滚，请保留恢复点并检查文件。\n"+error;
+            if (error.Contains("Cannot rebuild"))return "无法重建启动器，请检查所选目录和编辑器文件。";
             if (error.Contains("Custom file already exists"))
                 return "检测到同名自定义文件，已停止安装。请先备份并移走冲突文件。\n"+error.Substring(error.LastIndexOf(": ")+2);
             if (error.Contains("runtime") || error.Contains("MirageRuntime"))
@@ -192,7 +233,7 @@ namespace MirageSetup
 
         public static string Run(string root,string mode,Action<int,string> progress,Profile profile=null)
         {
-            if (mode!="full" && mode!="appearance" && mode!="uninstall" && mode!="launcher") throw new ArgumentException("无效的安装选项。");
+            if (mode!="full" && mode!="appearance" && mode!="uninstall" && mode!="launcher" && mode!="update-full" && mode!="update-appearance") throw new ArgumentException("无效的安装选项。");
             string temp=Path.Combine(Path.GetTempPath(),"SublimeMirage-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try

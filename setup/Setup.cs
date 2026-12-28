@@ -9,23 +9,24 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.7.9.0")]
-[assembly:AssemblyFileVersion("1.7.9.0")]
+[assembly:AssemblyVersion("1.8.0.0")]
+[assembly:AssemblyFileVersion("1.8.0.0")]
 
 namespace MirageSetup
 {
-    internal enum ScreenMode { Select, Restore, Progress, Done, Error, Help }
+    internal enum ScreenMode { Select, Manage, Restore, Progress, Done, Error, Help }
 
     internal sealed partial class Setup : MirageWindow
     {
         readonly Profile profile;
         readonly float scale;
-        internal Choice full,theme,primary,back,change,help,launch,repair;
+        internal Choice full,theme,primary,back,change,help,launch,repair,switchMode,remove;
         internal ScreenMode page;
         internal bool appearance,restoring,started;
         internal string message="",stage="";
         internal int percent;
-        string status, action;
+        string status, action, selectionRoot;
+        bool maintaining;
 
         int Px(int n){return (int)Math.Round(n*scale);}
         internal Setup(Profile data,float factor)
@@ -40,11 +41,16 @@ namespace MirageSetup
             MaximizeBox=false; DoubleBuffered=true;
             ClientSize=new Size(Px(860),Px(536));
             BackColor=Art.Bg;
-            full=Add("mode","完整同款","外观、自动换行、编码转换、手动补全和格式化",322,105,500,82,()=>Choose(false));
-            theme=Add("theme","仅外观","紧凑标签栏、彩虹括号和圆角光标，保留原有补全设置",322,198,500,82,()=>Choose(true));
+            full=Add("mode","完整体验","全部外观美化、自动换行、编码转换、手动补全与格式化",322,105,500,82,()=>Choose(false));
+            theme=Add("theme","仅外观","应用全部外观美化，保留原有编辑习惯和语言服务设置",322,198,500,82,()=>Choose(true));
             help=Add("link","","",701,332,121,32,HelpClick);
             change=Add("link","更改目录","",728,376,94,32,ChangeFolder);
-            repair=Add("link","修复双击打开","",678,73,144,30,RepairOpening);
+            repair=Add("link","修复双击打开","",467,249,145,37,RepairOpening);
+            switchMode=Add("link","切换安装模式","",322,249,140,37,()=>{
+                Choose(!profile.IsAppearance);
+                SetPage(ScreenMode.Select);
+            });
+            remove=Add("link","卸载并还原","",685,249,137,37,()=>SetPage(ScreenMode.Restore));
             launch=Add("check","完成后启动 Sublime Text","自动打开编辑器，联网安装插件",319,462,230,41,ToggleLaunch);
             launch.AccessibleRole=AccessibleRole.CheckButton;
             ToggleLaunch();
@@ -56,7 +62,6 @@ namespace MirageSetup
                 if(e.KeyCode==Keys.Escape){GoBack();e.Handled=true;}
             };
             FormClosing+=(s,e)=>{if(page==ScreenMode.Progress && e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
-            Choose(false);
             RefreshStatus();
         }
 
@@ -73,8 +78,9 @@ namespace MirageSetup
         {
             appearance=value;
             full.Selected=!value; theme.Selected=value;
-            full.AccessibleName="完整同款"+(!value?"，已选":"");
-            theme.AccessibleName="仅外观"+(value?"，已选":"");
+            full.AccessibleName=full.Text+(!value?"，已选":"");
+            theme.AccessibleName=theme.Text+(value?"，已选":"");
+            if(profile.Installed && page==ScreenMode.Select)UpdatePrimary();
             Invalidate(true);
         }
 
@@ -94,31 +100,61 @@ namespace MirageSetup
                 case Requirement.Packages:status="已找到编辑器，将自动安装 Package Control";action="安装详情";break;
                 case Requirement.Occupied:status="安装目录已被占用，请更改位置或选择已有配置";action="";break;
                 case Requirement.Windows:status="此版本需要 Windows 11 x64"; action="";break;
-                case Requirement.Incomplete:status="现有备份缺失清单，请检查备份目录";action="";break;
+                case Requirement.Incomplete:status="安装记录不完整，请检查备份目录";action="";break;
                 case Requirement.Running:status="请保存文件并退出所有 Sublime Text 窗口";action="";break;
                 default:status=profile.Installed?"已找到安装记录和配置备份":"Sublime Text 配置和 Package Control 已就绪";action="";break;
             }
-            SetPage(profile.Installed?ScreenMode.Restore:ScreenMode.Select);
+            full.Text=profile.Installed?(profile.IsAppearance?"完整体验":"完整体验  ·  当前"):
+                (profile.RecommendAppearance?"完整体验":"完整体验  ·  推荐");
+            theme.Text=profile.Installed?(profile.IsAppearance?"仅外观  ·  当前":"仅外观"):
+                (profile.RecommendAppearance?"仅外观  ·  推荐":"仅外观");
+            if(profile.Installed || selectionRoot!=profile.Root){
+                selectionRoot=profile.Root;
+                Choose(profile.Installed?profile.IsAppearance:profile.RecommendAppearance);
+            }
+            if(profile.Newer)status="已安装更高版本，请使用对应版本的安装程序。";
+            SetPage(profile.Installed?ScreenMode.Manage:ScreenMode.Select);
         }
 
         internal void SetPage(ScreenMode next)
         {
             page=next;
-            bool home=page==ScreenMode.Select || page==ScreenMode.Restore;
+            bool manage=page==ScreenMode.Manage;
+            bool home=page==ScreenMode.Select || manage || page==ScreenMode.Restore;
             full.Visible=theme.Visible=page==ScreenMode.Select;
-            change.Visible=home;
-            repair.Visible=page==ScreenMode.Restore && profile.Editor!=null;
-            launch.Visible=page==ScreenMode.Select && (profile.Editor!=null || profile.Need==Requirement.Editor);
+            change.Visible=home && (!profile.Installed || manage);
+            repair.Visible=manage && profile.Editor!=null;
+            switchMode.Visible=remove.Visible=manage;
+            switchMode.Enabled=remove.Enabled=repair.Enabled=profile.CanProceed && !profile.Newer;
+            launch.Visible=page==ScreenMode.Select && !profile.Installed && (profile.Editor!=null || profile.Need==Requirement.Editor);
             help.Visible=home && action!="";
             help.Text=help.AccessibleName=action;
             back.Visible=home || page==ScreenMode.Error || page==ScreenMode.Help;
+            back.Text=back.AccessibleName=profile.Installed && home && !manage?"返回":"取消";
             primary.Visible=page!=ScreenMode.Progress;
+            UpdatePrimary();
+            if(primary.Visible && primary.Enabled && page!=ScreenMode.Restore)primary.Focus();
+            else if(back.Visible)back.Focus();
+            AcceptButton=page==ScreenMode.Restore?back:primary;
+            Invalidate(true);
+        }
+
+        void UpdatePrimary()
+        {
             string label="完成";
-            if(home) label=!profile.CanProceed?"重新检测":profile.Installed?"卸载并还原":profile.MissingManager?"下载并安装":"开始安装";
+            bool selecting=page==ScreenMode.Select && profile.Installed;
+            primary.Enabled=true;
+            if(page==ScreenMode.Select || page==ScreenMode.Restore || page==ScreenMode.Manage){
+                if(!profile.CanProceed || profile.Newer)label="重新检测";
+                else if(page==ScreenMode.Restore)label="确认还原";
+                else if(selecting){
+                    label=profile.SameVersion?"确认切换":"更新并切换";
+                    primary.Enabled=appearance!=profile.IsAppearance;
+                }else if(profile.Installed)label=profile.SameVersion?"修复安装":"立即更新";
+                else label=profile.MissingManager?"下载并安装":"开始安装";
+            }
             if(page==ScreenMode.Error || page==ScreenMode.Help)label="返回并检测";
             primary.Text=primary.AccessibleName=label;
-            if(primary.Visible)primary.Focus();
-            Invalidate(true);
         }
 
         void Rescan()
@@ -130,7 +166,8 @@ namespace MirageSetup
         void GoBack()
         {
             if(page==ScreenMode.Progress)return;
-            if(page==ScreenMode.Help || page==ScreenMode.Error){ Rescan();return; }
+            if(page==ScreenMode.Help || page==ScreenMode.Error ||
+                (profile.Installed && (page==ScreenMode.Select || page==ScreenMode.Restore))){ Rescan();return; }
             Close();
         }
 
@@ -177,7 +214,7 @@ namespace MirageSetup
         // A failed or declined repair must never invalidate a completed install.
         void RepairOpening()
         {
-            bool standalone=page==ScreenMode.Restore;
+            bool standalone=page==ScreenMode.Manage;
             string result="";
             try{
                 var apply=new FileOpening().Offer(profile.Editor);
@@ -202,17 +239,20 @@ namespace MirageSetup
         {
             if(page==ScreenMode.Progress)return;
             if(page==ScreenMode.Done){ Close();return; }
-            bool installPage=page==ScreenMode.Select || page==ScreenMode.Restore;
+            bool installPage=page==ScreenMode.Select || page==ScreenMode.Restore || page==ScreenMode.Manage;
             var old=profile.Need;
             string oldRoot=profile.Root, oldEditor=profile.Editor;
-            bool wasInstalled=profile.Installed;
+            bool wasInstalled=profile.Installed, oldMode=profile.IsAppearance;
+            var oldVersion=profile.InstalledVersion;
             try{
                 profile.Scan();
-                if(!installPage || wasInstalled!=profile.Installed || old!=profile.Need || oldRoot!=profile.Root || oldEditor!=profile.Editor || !profile.CanProceed){
+                if(!installPage || profile.Newer || oldVersion!=profile.InstalledVersion || oldMode!=profile.IsAppearance ||
+                    wasInstalled!=profile.Installed || old!=profile.Need || oldRoot!=profile.Root || oldEditor!=profile.Editor || !profile.CanProceed){
                     RefreshStatus();return;
                 }
-                restoring=profile.Installed;
-                string mode=restoring?"uninstall":appearance?"appearance":"full";
+                restoring=page==ScreenMode.Restore;
+                maintaining=wasInstalled && !restoring;
+                string mode=restoring?"uninstall":(maintaining?"update-":"")+(appearance?"appearance":"full");
                 bool autoStart=launch.Visible && launch.Selected;
                 started=false;
                 stage="正在准备安装文件";percent=0;
@@ -222,7 +262,7 @@ namespace MirageSetup
                     percent=v.Item1;stage=v.Item2;Invalidate();
                 });
                 message=await Task.Run(()=>Bootstrap.Install(profile,mode,(n,t)=>notify.Report(Tuple.Create(n,t))));
-                if(!restoring && profile.Editor!=null){
+                if(!wasInstalled && profile.Editor!=null){
                     RepairOpening();
                     bool offer=false;
                     try{offer=new FileOpening().CanEnableLauncher(profile.Editor);}

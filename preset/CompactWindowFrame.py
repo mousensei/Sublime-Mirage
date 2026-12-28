@@ -992,6 +992,7 @@ def close_empty_folder_window(window):
         and window.hwnd()
         and window.folders()
         and not window.sheets()
+        and sublime.load_settings(WINDOW_SETTINGS).get("close_folder_on_last_tab", False)
         and sublime.load_settings(PREFS).get("close_windows_when_empty", False)
     ):
         window.run_command("close_window")
