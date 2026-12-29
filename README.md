@@ -1,6 +1,6 @@
 <div align="center">
 
-<img alt="Sublime Mirage" src="./docs/sublime-mirage-logo.svg" width="368" />
+<img alt="Sublime Mirage" src="./docs/mirage-logo.svg" width="368" />
 
 **打开即读，随手可改 —— Windows 11 上专为阅读单个文件打造的 Sublime Text 4 轻量中文预设**
 

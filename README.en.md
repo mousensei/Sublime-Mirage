@@ -1,6 +1,6 @@
 <div align="center">
 
-<img alt="Sublime Mirage" src="./docs/sublime-mirage-logo.svg" width="368" />
+<img alt="Sublime Mirage" src="./docs/mirage-logo.svg" width="368" />
 
 **Open a file. Follow the code. Make a quick edit — a compact Sublime Text 4 preset for single-file reading on Windows 11.**
 
