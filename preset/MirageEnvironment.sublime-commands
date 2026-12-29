@@ -1,0 +1,4 @@
+[
+    { "caption": "Sublime Mirage：开发环境检测 (Development Environments)", "command": "mirage_environment" },
+    { "caption": "Sublime Mirage：重新检测语言服务 (Rescan Language Servers)", "command": "mirage_environment", "args": {"rescan": true} }
+]

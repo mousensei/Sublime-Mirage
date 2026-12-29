@@ -411,9 +411,13 @@ class Install(unittest.TestCase):
         plugin.unlink()
         m.maintain(self.root, "full")
         self.assertTrue(plugin.exists())
-        self.assertTrue((self.user / "MirageJdtls.py").is_file())
+        full_files = ["MirageJdtls.py", "MirageEnvironment.py", "MirageEnvironment.sublime-commands",
+                      "CompactFrameSupport/mirage_wsl.py", "CompactFrameSupport/Main.sublime-menu"]
+        for name in full_files:
+            self.assertTrue((self.user / name).is_file(), name)
         m.maintain(self.root, "appearance")
-        self.assertFalse((self.user / "MirageJdtls.py").exists())
+        for name in full_files:
+            self.assertFalse((self.user / name).exists(), name)
         m.uninstall(self.root)
         self.assertEqual(self.prefs.read_bytes(), self.orig)
 

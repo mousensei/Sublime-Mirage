@@ -34,7 +34,7 @@ namespace MirageSetup
                     Art.Label(g,heading,343,124,450,33,17,Art.Text,true);
                     string details=profile.Newer?"为保护现有配置，此安装程序不会降级。":
                         "保留当前模式、个人设置和首次安装前的备份。\n"+(profile.IsAppearance?
-                        "仅外观模式将沿用原有会话与退出设置。":"支持跳转定义和查找引用，继续隐藏自动提示。");
+                        "仅外观模式将沿用原有会话与退出设置。":"按需检测 Windows 和 WSL 环境，缺少服务时保留基础编辑。");
                     Art.Label(g,details,343,160,455,59,14,Art.Dim,false,false,true);
                 }else{
                     Title(g,"卸载并还原","此目录已经安装过 Sublime Mirage。");

@@ -36,7 +36,7 @@ MISSING = object()
 # Match quoted strings first, so paths, escaped quotes and URLs remain intact.
 TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|//[^\r\n]*|/\*.*?\*/|,(?=\s*[}\]])', re.S)
 STATE = "Sublime-Mirage-Backup"
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 
 
 def step(value, phase):
@@ -226,7 +226,10 @@ def prepare(root, mode, originals=None):
         return decode((BASE / "config" / name).read_bytes())
 
     for f in sorted((BASE / "preset").rglob("*")):
-        if f.name == "MirageJdtls.py" and mode != "full":
+        if mode != "full" and f.name in {
+            "MirageJdtls.py", "MirageEnvironment.py", "MirageEnvironment.sublime-commands",
+            "mirage_wsl.py", "Main.sublime-menu",
+        }:
             continue
         if f.is_file() and f.suffix in {
             ".py",
@@ -339,9 +342,6 @@ def prepare(root, mode, originals=None):
             elif pkg == "LSP-ruff":
                 options = merge(options, config("ruff.json"))
             settings(pkg + ".sublime-settings", options)
-        for program in ["node", "java"]:
-            if not shutil.which(program):
-                print(program + " missing from PATH. See README for language server requirements.")
     # The Windows bundle includes the unmodified upstream theme for the first frame.
     seed = BASE / "runtime" / AYU.name
     if seed.is_file() and not (root / AYU).exists() and not (root / "Packages/ayu").exists():
