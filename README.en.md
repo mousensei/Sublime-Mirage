@@ -1,30 +1,25 @@
 <div align="center">
-  <img src="docs/mirage-banner.svg" alt="Sublime Mirage" width="840" />
 
-  <p><strong>Open a file. Follow the code. Make a quick edit — a compact Sublime Text 4 preset for single-file reading on Windows 11.</strong></p>
+<img alt="Sublime Mirage" src="./docs/sublime-mirage-logo.svg" width="368" />
 
-  <p>
-    <a href="https://github.com/mousensei/Sublime-Mirage/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/version-v2.0.0-CA8600?style=flat-square" alt="version" /></a>
-    <a href="#30-second-quick-start"><img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" /></a>
-    <a href="#key-features"><img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" /></a>
-  </p>
+**Open a file. Follow the code. Make a quick edit — a compact Sublime Text 4 preset for single-file reading on Windows 11.**
 
-  <p>
-    <strong>
-      <a href="https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe">Download for Windows x64</a> ·
-      <a href="docs/GUIDE.en.md">User Guide</a> ·
-      <a href="https://github.com/mousensei/Sublime-Mirage/releases/latest">Release Notes</a> ·
-      <a href="README.md">简体中文</a>
-    </strong>
-  </p>
+[![Version](https://img.shields.io/badge/version-v2.0.0-111827?style=flat-square)](https://github.com/mousensei/Sublime-Mirage/releases/tag/v2.0.0)
+[![Target](https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square)](#key-features)
+[![Platform](https://img.shields.io/badge/platform-Windows%2011%20x64-2563EB?style=flat-square)](#30-second-quick-start)
+[![License](https://img.shields.io/badge/license-MIT-7C3AED?style=flat-square)](./LICENSE)
+
+**[⬇️ Download Installer (`Setup.exe`)](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** · **[📖 User Guide](./docs/GUIDE.en.md)** · **[📋 Release Notes (v2.0.0)](https://github.com/mousensei/Sublime-Mirage/releases/tag/v2.0.0)** · **[简体中文](./README.md)**
+
 </div>
 
 <p align="center">
-  <img src="docs/preview-editor.png" alt="One tab and the contents of sunset.py in the Light profile. Line 12 calls golden_hour, defined on line 4." width="840" />
+  <img src="./docs/preview-editor.png" alt="One tab and the contents of sunset.py in the Light profile. Line 12 calls golden_hour, defined on line 4." width="860" />
   <br />
   <sub><em>Reading a single Python file in the Light profile: compact tab bar, depth-colored brackets, comment highlights, no project ceremony.</em></sub>
 </p>
+
+---
 
 ## Why Sublime Mirage
 
@@ -35,6 +30,8 @@
 | Title bars, context menus, and save prompts flash bright white in Windows Light Mode | Keeps dark title bars, dark context menus, and a dark **Save Changes?** dialog under Windows Light Mode without touching system personalization |
 | Minified JSON or messy snippets are hard to read, yet installing full language servers just for formatting is overkill | Press **Ctrl + Alt + L** to format in place (built-in JSON + 10 more languages via opt-in standalone tools), with no auto-save and one-step **Ctrl + Z** undo |
 | Applying third-party presets risks clobbering personal plugins and shortcuts with no clean rollback | Automatically backs up your profile before applying changes and supports in-place updates, profile switching, and 1-click lossless restore; choose **Appearance** to keep existing habits |
+
+---
 
 ## Open a File, Follow the Code, Make a Quick Edit
 
@@ -70,6 +67,8 @@ The same **Ctrl + Alt + L** shortcut covers 11 languages. Mirage checks for exis
 
 > See full tool scope, custom formatter paths, and WSL policies in [Formatting and optional components](docs/GUIDE.en.md#formatting-and-optional-components)
 
+---
+
 ## Key Features
 
 - **Compact Tab Bar & Windows Light Mode Styling**: Places menu dropdown and window buttons inside the tab row, keeping the installer, title bars, context menus, and single-file **Save Changes?** dialogs dark even in Windows Light Mode.
@@ -77,6 +76,8 @@ The same **Ctrl + Alt + L** shortcut covers 11 languages. Mirage checks for exis
 - **Sunset Splash & Optional File Launcher**: Cold starts from the Start menu or optional file launcher display the golden mountain icon and sunset cover until the compact frame paints (~3.8 s fallback timeout), plus built-in Explorer open-command repair after moving or reinstalling portable copies.
 - **Standalone Formatting & Optional LSP (Windows / WSL)**: The Light profile ships without LSP or background environment probing; enable LSP anytime under **可选组件** (Optional components) with automatic Windows + running-WSL detection and silent fallback when runtimes are missing.
 - **Safe Merging, In-Place Updates & 1-Click Restore**: Merges settings, packages, and key bindings carefully, halts on conflicting custom files, and supports in-place updates, profile switching, and byte-for-byte restore.
+
+---
 
 ## Profiles & Quick Start
 
@@ -103,6 +104,8 @@ The same **Ctrl + Alt + L** shortcut covers 11 languages. Mirage checks for exis
 | :---: | :---: |
 | ![Sublime Mirage installer UI in Ayu Mirage colors](docs/installer.png) | ![Optional components manager for LSP and standalone formatters](docs/components.png) |
 
+---
+
 ## Shortcuts Cheatsheet
 
 | Action / Shortcut | Behavior |
@@ -118,6 +121,8 @@ The same **Ctrl + Alt + L** shortcut covers 11 languages. Mirage checks for exis
 
 > See all shortcuts, key-binding precedence, and toggle flags in [Reading and keyboard shortcuts](docs/GUIDE.en.md#reading-and-keyboard-shortcuts)
 
+---
+
 ## Rules, Boundaries & Restore
 
 - **Deliberate Boundaries**: No persistent project tree, no automatic parent-directory scanning, no auto-saving after formatting, no silent tool downloads, and no changes to Windows personalization or default apps (use **Open with** in File Explorer to associate file types).
@@ -126,6 +131,8 @@ The same **Ctrl + Alt + L** shortcut covers 11 languages. Mirage checks for exis
 - **Verification & Licensing**: Release binaries are unsigned — download only from this repository's Releases and verify against `SHA256SUMS.txt`, or inspect the source and build locally. Sublime Text is free to evaluate and [requires a license for continued use](https://www.sublimetext.com/buy).
 
 **Full Documentation**: [Installation](docs/GUIDE.en.md#installation) · [Reading & Shortcuts](docs/GUIDE.en.md#reading-and-keyboard-shortcuts) · [Formatting & Components](docs/GUIDE.en.md#formatting-and-optional-components) · [Updates & Recovery](docs/GUIDE.en.md#updates-and-recovery) · [Build & Test](docs/RELEASE.md)
+
+---
 
 ## Acknowledgements & License
 

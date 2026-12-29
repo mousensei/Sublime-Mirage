@@ -1,30 +1,25 @@
 <div align="center">
-  <img src="docs/mirage-banner.svg" alt="Sublime Mirage" width="840" />
 
-  <p><strong>打开即读，随手可改 —— Windows 11 上专为阅读单个文件打造的 Sublime Text 4 轻量中文预设</strong></p>
+<img alt="Sublime Mirage" src="./docs/sublime-mirage-logo.svg" width="368" />
 
-  <p>
-    <a href="https://github.com/mousensei/Sublime-Mirage/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/version-v2.0.0-CA8600?style=flat-square" alt="version" /></a>
-    <a href="#安装模式与快速开始"><img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" /></a>
-    <a href="#核心特性"><img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" /></a>
-  </p>
+**打开即读，随手可改 —— Windows 11 上专为阅读单个文件打造的 Sublime Text 4 轻量中文预设**
 
-  <p>
-    <strong>
-      <a href="https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe">下载 Windows x64 安装程序</a> ·
-      <a href="docs/GUIDE.md">使用指南</a> ·
-      <a href="https://github.com/mousensei/Sublime-Mirage/releases/latest">版本说明</a> ·
-      <a href="README.en.md">English</a>
-    </strong>
-  </p>
+[![Version](https://img.shields.io/badge/version-v2.0.0-111827?style=flat-square)](https://github.com/mousensei/Sublime-Mirage/releases/tag/v2.0.0)
+[![Target](https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square)](#核心特性)
+[![Platform](https://img.shields.io/badge/platform-Windows%2011%20x64-2563EB?style=flat-square)](#安装模式与快速开始)
+[![License](https://img.shields.io/badge/license-MIT-7C3AED?style=flat-square)](./LICENSE)
+
+**[⬇️ 下载安装程序 (`Setup.exe`)](https://github.com/mousensei/Sublime-Mirage/releases/latest/download/Sublime-Mirage-Setup.exe)** · **[📖 使用指南](./docs/GUIDE.md)** · **[📋 发布说明 (v2.0.0)](https://github.com/mousensei/Sublime-Mirage/releases/tag/v2.0.0)** · **[English README](./README.en.md)**
+
 </div>
 
 <p align="center">
-  <img src="docs/preview-editor.png" alt="轻量体验下打开 sunset.py，只有一个标签和代码正文，第 12 行调用第 4 行定义的 golden_hour" width="840" />
+  <img src="./docs/preview-editor.png" alt="轻量体验下打开 sunset.py，只有一个标签和代码正文，第 12 行调用第 4 行定义的 golden_hour" width="860" />
   <br />
   <sub><em>轻量体验下打开单个 Python 文件：紧凑标签栏、彩虹括号、注释高亮，免建项目直接读代码。</em></sub>
 </p>
+
+---
 
 ## 为什么选择 Sublime Mirage
 
@@ -35,6 +30,8 @@
 | Windows 浅色模式下，编辑器标题栏、右键菜单与保存提示刺眼发白 | 不改动系统主题也能保持深色标题栏、深色菜单与深色 **Save Changes?** 确认框 |
 | 挤成一行的 JSON 或零散代码难读，为格式化装整套语言服务又过重 | 按 **Ctrl + Alt + L** 原地按需格式化（内置 JSON + 10 种语言独立工具），不自动保存、**Ctrl + Z** 一次撤销 |
 | 套用第三方预设怕覆盖原有插件和个人习惯，升级或回滚麻烦 | 安装前自动完整备份，支持原地更新、模式切换与一键无损还原；已有环境可选「仅外观」 |
+
+---
 
 ## 打开即读，随手可改
 
@@ -70,6 +67,8 @@
 
 > 查看各语言的详细范围、自定义工具路径与 WSL 策略：[格式化和可选组件](docs/GUIDE.md#格式化和可选组件)
 
+---
+
 ## 核心特性
 
 - **紧凑标签栏与 Windows 浅色模式深色适配**：菜单按钮与最小化/最大化/关闭按钮融入标签行；即使 Windows 使用浅色主题，安装器、标题栏、右键菜单与单文件 **Save Changes?** 确认框依然保持一致的深色视觉。
@@ -77,6 +76,8 @@
 - **落日山景启动与可选双击启动器**：通过开始菜单或双击启动器冷启动时，以金色双山峰图标与落日山景遮罩等待紧凑标题栏首绘（异常或约 3.8 秒自动回退），内置「修复双击打开」处理换盘或重装后的失效关联。
 - **独立格式化与可选语言服务（LSP）**：轻量体验默认不装 LSP、不探测开发环境；需要跨文件跳转定义或查找引用时，可在安装器的「可选组件」随时启停 LSP，并自动探测 Windows 与运行中的 WSL 环境、缺失自动降级不弹窗。
 - **安全合并、原地更新与一键无损还原**：智能合并配置、插件与键位，遇同名冲突主动中止；支持原地升级、切换模式与按原始字节无损还原。
+
+---
 
 ## 安装模式与快速开始
 
@@ -103,6 +104,8 @@
 | :---: | :---: |
 | ![Sublime Mirage Ayu Mirage 配色中文安装界面](docs/installer.png) | ![可选组件管理界面，支持独立查看与管理 LSP 和格式化工具](docs/components.png) |
 
+---
+
 ## 常用快捷键速查
 
 | 操作 / 快捷键 | 说明 |
@@ -118,6 +121,8 @@
 
 > 完整快捷键、自定义键位兼容与参数开关见 [阅读与快捷键](docs/GUIDE.md#阅读与快捷键)
 
+---
+
 ## 规则、边界与还原
 
 - **克制的边界**：不做常驻项目树、不自动扫描父目录、不静默保存格式化结果、不未经确认下载工具，也不修改 Windows 个性化主题或默认应用（需关联文件类型请在资源管理器右键「打开方式」）。
@@ -126,6 +131,8 @@
 - **校验与软件许可**：发行包未做代码签名，请仅从本仓库 Releases 下载并核对 `SHA256SUMS.txt`，或审计源码自行构建。Sublime Text 可免费评估，持续使用需[购买正版许可](https://www.sublimetext.com/buy)。
 
 **深入文档**：[安装与首次启动](docs/GUIDE.md#安装与首次启动) · [阅读与快捷键](docs/GUIDE.md#阅读与快捷键) · [格式化和可选组件](docs/GUIDE.md#格式化和可选组件) · [更新与还原](docs/GUIDE.md#更新与还原) · [源码构建与测试](docs/RELEASE.md)
+
+---
 
 ## 致谢与许可
 
