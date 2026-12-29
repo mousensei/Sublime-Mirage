@@ -270,8 +270,6 @@ namespace MirageSetup
                         }
                         if (line.StartsWith("Kept locally edited file:")) warnings.Add("手动改过的部分文件已保留。");
                         if (line.StartsWith("Existing shortcut")) warnings.Add("已保留原有快捷键，冲突的命令请从命令面板运行。");
-                        if (line.StartsWith("java missing")) warnings.Add("Java 补全需配置 JDK。");
-                        if (line.StartsWith("node missing")) warnings.Add("部分补全功能需 Node.js。");
                         if (line.StartsWith("@starter ") && profile!=null)profile.StarterHash=line.Substring(9);
                         if (line=="Startup helper unavailable") warnings.Add("启动助手不可用，启动时可能短暂显示原生标题栏。");
                     }

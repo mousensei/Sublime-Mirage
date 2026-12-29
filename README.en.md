@@ -4,7 +4,7 @@
   <p><strong>One-click Windows 11 x64 installer for Sublime Text 4 with a compact Ayu Mirage Chinese preset, automatic backup, and one-click restore</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.8.0-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.9.0-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -46,9 +46,14 @@
 
 ## Profiles: Full vs. Appearance
 
-> **Choose Appearance to keep your current development setup.** Full mode modifies global LSP preferences and allows manual definition and reference lookups where supported. Rename, hover popups and diagnostic hints remain disabled. Servers may still analyze files in the background. Java requires a compatible JDK for [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls), and some adapters may prompt for Node.js.
+> **Choose Appearance to keep your current development setup.** Full mode modifies global LSP preferences and allows manual definition and reference lookups where supported. Rename, hover popups and diagnostic hints remain disabled. Servers may still analyze files in the background. Only Full mode installs the environment detector.
 
-In Full mode, Mirage retries each LSP-jdtls dependency download up to twice during installation or updates if TLS ends unexpectedly, the connection resets or times out, or the size differs from the advertised length. Certificate verification stays enabled. If repeated failures disable Java support in the current window, restore connectivity, press **Ctrl + Shift + P**, run **LSP: Enable Language Server In Project**, and select **LSP-jdtls**.
+**Development environments**　Open the Command Palette with **Ctrl + Shift + P** and search for **Development Environments** to inspect the current window and choose Auto, Windows first, WSL first, or Windows only. Each service is checked when a matching file opens. After installing tools or starting WSL, run **Rescan Language Servers** to retry in this window.
+
+- Auto honors valid explicit settings first. Local files prefer Windows and fall back to running WSL distributions. Files opened through the `wsl.localhost` or `wsl$` shares prefer their own distribution. Starting stopped distributions is opt-in. Use separate windows for projects in different distributions.
+- Missing runtimes leave basic editing and syntax highlighting available without a missing-runtime dialog. This affects language servers only. Build commands, terminals and system `PATH` stay unchanged. Adapters may still download their own dependencies or report unrelated errors.
+- The current Java adapter requires JDK 25 or newer. Windows checks explicit settings, `JAVA_HOME`, `PATH` and common installation directories, including IDEA runtimes with a compiler. WSL can use `jdtls` or the Linux launcher bundled with the LSP-jdtls server. Interrupted or incomplete Java dependency downloads are retried up to twice with certificate verification enabled.
+- WSL needs `/usr/bin/python3`, default drive mounts under `/mnt` and the relevant service commands. The detector uses `PATH` and mise without sourcing interactive shell files. Pyright, TypeScript, HTML, CSS and JSON require Node.js and the corresponding command (`pyright-langserver`, `typescript-language-server`, `vscode-html-language-server`, `vscode-css-language-server` or `vscode-json-language-server`). Python formatting checks for `ruff` separately. Pyright prefers the project’s `.venv/bin/python`.
 
 | Feature | Full (`完整体验`) | Appearance (`仅外观`) |
 | --- | :---: | :---: |

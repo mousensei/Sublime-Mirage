@@ -9,8 +9,8 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.8.0.0")]
-[assembly:AssemblyFileVersion("1.8.0.0")]
+[assembly:AssemblyVersion("1.9.0.0")]
+[assembly:AssemblyFileVersion("1.9.0.0")]
 
 namespace MirageSetup
 {
@@ -35,7 +35,9 @@ namespace MirageSetup
             scale=factor;
             AutoScaleMode=AutoScaleMode.None;
             Text="Sublime Mirage 安装程序";
-            Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            // ExtractAssociatedIcon rejects UNC paths, including WSL shares.
+            if(!new Uri(Application.ExecutablePath).IsUnc)
+                Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition=FormStartPosition.CenterScreen;
             FormBorderStyle=FormBorderStyle.FixedSingle;
             MaximizeBox=false; DoubleBuffered=true;

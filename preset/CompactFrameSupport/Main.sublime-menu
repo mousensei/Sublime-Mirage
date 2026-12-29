@@ -1,0 +1,8 @@
+[
+    {
+        "id": "preferences",
+        "children": [
+            { "caption": "Mirage 开发环境检测…", "command": "mirage_environment" }
+        ]
+    }
+]

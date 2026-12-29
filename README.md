@@ -4,7 +4,7 @@
   <p><strong>Windows 11 x64 一键打造紧凑 Ayu Mirage 中文版 Sublime Text 4，自动备份、随时还原</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-v1.8.0-CA8600?style=flat-square" alt="version" />
+    <img src="https://img.shields.io/badge/version-v1.9.0-CA8600?style=flat-square" alt="version" />
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0EA5E9?style=flat-square" alt="platform" />
     <img src="https://img.shields.io/badge/target-Sublime%20Text%204-D97706?style=flat-square" alt="target" />
     <img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="license" />
@@ -46,9 +46,14 @@
 
 ## 两种安装模式对比
 
-> **已有开发环境建议选择「仅外观」**。完整模式会修改全局 LSP 设置，允许在支持的语言服务器中手动跳转定义、查找引用。重命名、诊断和悬停提示保持关闭，语言服务器仍可能在后台分析文件。Java 需另备适用于 [LSP-jdtls](https://github.com/sublimelsp/LSP-jdtls) 的 JDK，部分语言服务可能提示安装 Node.js。
+> **已有开发环境建议选择「仅外观」**。完整模式会修改全局 LSP 设置，允许在支持的语言服务器中手动跳转定义、查找引用。重命名、诊断和悬停提示保持关闭，语言服务器仍可能在后台分析文件。仅完整模式安装开发环境检测插件。
 
-完整模式下，LSP-jdtls 首次安装或更新 Java 服务时，遇到 SSL 意外断流、连接重置、超时或下载长度不符，Mirage 会对该文件最多重试两次。证书校验保持开启。若多次失败导致当前窗口停用 Java 服务，网络恢复后可按 **Ctrl + Shift + P** 运行 **LSP: Enable Language Server In Project**，选择 **LSP-jdtls**。
+**开发环境检测**　按 **Ctrl + Shift + P** 搜索「开发环境检测」，可查看当前窗口各语言的选择结果，切换自动、优先 Windows、优先 WSL 或仅 Windows。首次打开对应文件时才检测。补装工具或启动 WSL 后，运行「重新检测语言服务」即可在当前窗口重试。
+
+- 自动模式优先沿用有效的显式配置。普通文件先查 Windows，找不到再查运行中的 WSL。通过 `\\wsl.localhost\发行版\` 或 `\\wsl$\发行版\` 打开的文件优先使用对应发行版。默认不唤醒已停止的 WSL。建议不同发行版的项目分窗口打开。
+- 两边都缺少兼容环境时，该服务在当前窗口暂停，保留语法高亮和基础编辑，不弹出缺少运行环境的对话框。检测仅针对语言服务，不会切换构建命令、终端或系统 `PATH`。第三方插件依然可能下载自身依赖，或报告其他错误。
+- 当前 Java 服务需要 JDK 25 或更新版本。Windows 会检查 JDK 设置、`JAVA_HOME`、`PATH` 和常用安装目录，包括带编译器的 IDEA 运行时。WSL 可用现有的 `jdtls`，或复用 LSP-jdtls 的 Linux 启动文件。插件下载过程中，遇到连接中断、超时或文件不完整时最多重试两次，保持证书校验开启。
+- WSL 需要 `/usr/bin/python3`、默认的 `/mnt` 盘符挂载和对应服务命令。支持 `PATH` 和 mise，检测不加载交互式 shell 配置。Pyright、TypeScript、HTML、CSS、JSON 分别需要 Node.js 和 `pyright-langserver`、`typescript-language-server`、`vscode-html-language-server`、`vscode-css-language-server`、`vscode-json-language-server`。Python 格式化单独检测 `ruff`，项目解释器优先选择 `.venv/bin/python`。
 
 | 功能项 | 完整体验 | 仅外观 |
 | --- | :---: | :---: |

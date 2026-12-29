@@ -71,22 +71,25 @@ class GuiChecks
                 picker.rows[2].Text=="","multiple drive pages");
             picker.Turn(-1);
             Check(picker.rows[0].Text==@"C:\","first drive page");
-            picker.address.Text=Path.GetPathRoot(fixture);
+            // The build directory may be a WSL share. These picker checks only
+            // validate a local selection and never create the chosen directory.
+            picker.address.Text=Path.GetPathRoot(Environment.SystemDirectory);
             picker.folderName.Text="Mirage-"+Path.GetRandomFileName();
             picker.Confirm();
-            Check(picker.SelectedPath==Path.Combine(Path.GetPathRoot(fixture),picker.folderName.Text),
+            Check(picker.SelectedPath==Path.Combine(Path.GetPathRoot(Environment.SystemDirectory),picker.folderName.Text),
                 "install at drive root");
         }
         using(var picker=new DirectoryPicker(Path.Combine(fixture,Profile.PortableName),scale,true)){
-            picker.Navigate(fixture);
-            foreach(var name in new[]{"..","Packages","bad:name","NUL","name.",@"a\b"}){
+            string local=Path.GetDirectoryName(Environment.SystemDirectory);
+            picker.address.Text=local;
+            foreach(var name in new[]{"..",Path.GetFileName(Environment.SystemDirectory),"bad:name","NUL","name.",@"a\b"}){
                 picker.folderName.Text=name;
                 picker.Confirm();
                 Check(picker.DialogResult==DialogResult.None,"reject folder "+name);
             }
             picker.folderName.Text="我的编辑器 4";
             picker.Confirm();
-            Check(picker.SelectedPath==Path.Combine(fixture,"我的编辑器 4") &&
+            Check(picker.SelectedPath==Path.Combine(local,"我的编辑器 4") &&
                 picker.DialogResult==DialogResult.OK && !Directory.Exists(picker.SelectedPath),"new folder");
         }
         using(var notice=new Notice("安装程序已打开","请切换回原窗口继续操作。",scale))
@@ -259,6 +262,9 @@ class GuiChecks
                                             @"CompactFrameSupport\MirageOpen.cs",@"CompactFrameSupport\launcher.py",
                                             @"CompactFrameSupport\Mirage.ico"})
                 Check(File.Exists(Path.Combine(userDir,plugin))==data.Installed,plugin);
+            foreach (string plugin in new[]{"MirageEnvironment.py","MirageEnvironment.sublime-commands",
+                                            @"CompactFrameSupport\mirage_wsl.py",@"CompactFrameSupport\Main.sublime-menu"})
+                Check(File.Exists(Path.Combine(userDir,plugin))==full,plugin);
             if(!data.Installed)Check(File.ReadAllText(prefs)==original,"rollback");
             Console.WriteLine("Passed "+mode+" with "+events+" progress reports");
         }
