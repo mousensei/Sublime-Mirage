@@ -14,7 +14,7 @@
 > Fresh portable installations start with the menu bar, minimap and status bar hidden in the first empty window. Existing sessions are preserved. Use the **Sublime Text (Mirage)** Start menu shortcut afterward so the launcher waits for the compact frame before showing the window.
 
 <p align="center">
-  <img src="installer.png" alt="Sublime Mirage installer UI in Ayu Mirage colors" width="760" />
+  <img src="ui-installer.png" alt="Sublime Mirage installer UI in Ayu Mirage colors" width="760" />
 </p>
 
 ### How the Installer Handles Your Environment
@@ -72,7 +72,7 @@ Use **Ctrl+Alt+L** to format the current buffer and **Ctrl+Z** to undo. Nothing 
 
 Use existing tools or approve a pinned download from PyPI or npm. Setup verifies SHA-256 before placing files under `Mirage Tools` in the data directory. Formatting runs locally. Close the editor, then open **可选组件** in Setup to review, update or remove private copies. Existing tools are read-only. Remove private tools before uninstalling the preset or keep them for a future installation.
 
-![Optional components](components.png)
+![Optional components](ui-components.png)
 
 Set trusted absolute paths in the `formatters` object of `Packages/User/MirageEnvironment.sublime-settings`, for example `{"formatters":{"ruff":"D:/Tools/ruff.exe"}}`. Ruff, Biome and clang-format can also use running WSL distributions. Set `"policy":"windows_only"` for Windows only. Formatting uses the buffer without running project scripts.
 
@@ -114,7 +114,7 @@ For either profile, the graphical installer preselects the launcher when it dete
 
 ### Update, switch or restore
 
-![Management screen](manage.png)
+![Management screen](ui-manage.png)
 
 Save your work, close all Sublime Text windows, run the new **Sublime-Mirage-Setup.exe** and check the data directory. Pre-1.8 manifests do not record the exact version. Setup labels them **旧版** and infers the mode from the managed files.
 

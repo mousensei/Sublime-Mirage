@@ -14,7 +14,7 @@
 </div>
 
 <p align="center">
-  <img src="./docs/preview-editor.png" alt="Reading a single Python file sunset.py in Sublime Mirage Light profile" width="860" />
+  <img src="./docs/ui-editor.png" alt="Reading a single Python file sunset.py in Sublime Mirage Light profile" width="860" />
   <br />
   <sub><em>Double-click a script and read right away: compact tab strip, active indent guide, depth-colored brackets, zero project ceremony.</em></sub>
 </p>
@@ -47,7 +47,7 @@ JSON formatting is built in, and the same shortcut covers **11 languages** on de
 
 | Before formatting (single line) | After formatting (expanded in place, unsaved) |
 | :---: | :---: |
-| ![Before formatting, minified single-line JSON](./docs/json-before.png) | ![After formatting, cleanly indented with unsaved yellow dot](./docs/json-after.png) |
+| ![Before formatting, minified single-line JSON](./docs/ui-json-before.png) | ![After formatting, cleanly indented with unsaved yellow dot](./docs/ui-json-after.png) |
 
 > Tool scope, custom formatter paths, and optional LSP support: [Formatting and optional components](./docs/GUIDE.en.md#formatting-and-optional-components).
 
@@ -61,7 +61,7 @@ JSON formatting is built in, and the same shortcut covers **11 languages** on de
 
 | Graphical Installer | Optional Components (Formatters & LSP) |
 | :---: | :---: |
-| ![Sublime Mirage graphical installer in Ayu Mirage palette](./docs/installer.png) | ![Optional components manager for formatters and LSP](./docs/components.png) |
+| ![Sublime Mirage graphical installer in Ayu Mirage palette](./docs/ui-installer.png) | ![Optional components manager for formatters and LSP](./docs/ui-components.png) |
 
 > Profile comparison, file launcher, upgrades, and recovery: [Installation](./docs/GUIDE.en.md#installation) · [Updates and recovery](./docs/GUIDE.en.md#updates-and-recovery).
 

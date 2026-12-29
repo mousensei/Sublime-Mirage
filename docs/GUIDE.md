@@ -14,7 +14,7 @@
 > 全新便携安装会为首个空窗口预设隐藏菜单栏、缩略图和状态栏。已有会话保持不变。以后建议通过开始菜单中的 **Sublime Text (Mirage)** 启动，它会等待紧凑标题栏就绪后再显示窗口。
 
 <p align="center">
-  <img src="installer.png" alt="Sublime Mirage Ayu Mirage 配色中文安装界面" width="760" />
+  <img src="ui-installer.png" alt="Sublime Mirage Ayu Mirage 配色中文安装界面" width="760" />
 </p>
 
 ### 安装程序如何处理当前环境
@@ -72,7 +72,7 @@
 
 首次请求会优先复用已有工具。确认后从 PyPI 或 npm 下载固定版本并核对 SHA-256，放在数据目录的 `Mirage Tools` 下。代码仅在本地处理。保存工作，退出编辑器，再从安装器的「可选组件」查看、更新或移除私有副本。外部工具只读。需要清理私有工具时请在卸载预设前移除，否则保留供重装复用。
 
-![可选组件管理示意](components.png)
+![可选组件管理示意](ui-components.png)
 
 可在 `Packages/User/MirageEnvironment.sublime-settings` 的 `formatters` 对象中按工具 ID 指定受信任的绝对路径，例如 `{"formatters":{"ruff":"D:/Tools/ruff.exe"}}`。Ruff、Biome 和 clang-format 可按环境策略查找运行中的 WSL 发行版。设 `"policy":"windows_only"` 可限制为 Windows。仅格式化当前文本，不执行项目脚本或加载项目中的格式化插件。
 
@@ -116,7 +116,7 @@
 
 保存文件并退出所有 Sublime Text 窗口，运行新版 **Sublime-Mirage-Setup.exe**，核对配置目录。旧版没有独立的版本记录，界面会显示「旧版」，并从备份清单识别原模式。
 
-<p align="center"><img src="manage.png" alt="管理已安装的 Sublime Mirage" width="760" /></p>
+<p align="center"><img src="ui-manage.png" alt="管理已安装的 Sublime Mirage" width="760" /></p>
 
 - **立即更新** 将旧版完整体验切换到轻量体验，默认关闭 Mirage 管理的 LSP。仅外观继续沿用。相同版本可修复安装并保留组件选择。
 - **切换安装模式** 先选择另一种模式，核对变化后确认。旧版在切换时一并更新。手改过的插件或窗口组件与预设冲突时会中止操作。

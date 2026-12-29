@@ -14,7 +14,7 @@
 </div>
 
 <p align="center">
-  <img src="./docs/preview-editor.png" alt="在 Sublime Mirage 轻量体验下打开单个 Python 文件 sunset.py" width="860" />
+  <img src="./docs/ui-editor.png" alt="在 Sublime Mirage 轻量体验下打开单个 Python 文件 sunset.py" width="860" />
   <br />
   <sub><em>双击一份脚本，即刻进入正文：紧凑标签栏、当前层缩进高亮、彩虹括号，免建项目直接读代码。</em></sub>
 </p>
@@ -47,7 +47,7 @@ JSON 格式化开箱内置，同一快捷键还按需覆盖 Python、JavaScript 
 
 | 格式化前（单行压缩） | 格式化后（原地展开，未自动保存） |
 | :---: | :---: |
-| ![格式化前，单行压缩的 JSON 内容](./docs/json-before.png) | ![格式化后，字段分层展开，标签黄点提示未保存](./docs/json-after.png) |
+| ![格式化前，单行压缩的 JSON 内容](./docs/ui-json-before.png) | ![格式化后，字段分层展开，标签黄点提示未保存](./docs/ui-json-after.png) |
 
 > 各语言工具范围、自定义路径与可选 LSP 语言服务见 [格式化和可选组件](./docs/GUIDE.md#格式化和可选组件)。
 
@@ -61,7 +61,7 @@ JSON 格式化开箱内置，同一快捷键还按需覆盖 Python、JavaScript 
 
 | 中文图形安装向导 | 可选组件管理（格式化工具与 LSP） |
 | :---: | :---: |
-| ![Sublime Mirage 中文安装向导界面](./docs/installer.png) | ![可选组件管理界面，独立管理格式化工具与可选 LSP](./docs/components.png) |
+| ![Sublime Mirage 中文安装向导界面](./docs/ui-installer.png) | ![可选组件管理界面，独立管理格式化工具与可选 LSP](./docs/ui-components.png) |
 
 > 两种安装模式差异、双击启动器、从旧版升级与还原细则见 [安装与首次启动](./docs/GUIDE.md#安装与首次启动) · [更新与还原](./docs/GUIDE.md#更新与还原)。
 
