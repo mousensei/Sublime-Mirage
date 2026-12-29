@@ -37,6 +37,8 @@ subprocess.run(
         "ctypes.wintypes",
         "--hidden-import",
         "winreg",
+        "--hidden-import",
+        "preset.CompactFrameSupport.mirage_tools",
         "--add-data",
         str(root / "preset/CompactFrameSupport/controls.pyw") + ";.",
         str(root / "mirage.py"),

@@ -119,14 +119,14 @@ namespace MirageSetup
             Label(g,"Sublime",31,72,245,50,40,Text,true,false,false,"Segoe UI");
             Label(g,"Mirage",31,117,240,52,42,Gold,true,false,false,"Segoe UI");
             Label(g,"Ayu Mirage  ·  中文预设",34,184,242,24,14,Dim);
-            Label(g,"v1.9.0    /    Windows x64",34,485,242,23,13,Dim,false,false,false,"Segoe UI");
+            Label(g,"v"+Profile.ReleaseVersion+"    /    Windows x64",34,485,242,23,13,Dim,false,false,false,"Segoe UI");
             g.Restore(original);
         }
     }
 
     internal sealed class Choice : Button
     {
-        public string Description;
+        public string Description,Subtitle;
         public bool Selected, Hover;
         public float ScaleFactor;
         public string Kind;
@@ -168,6 +168,12 @@ namespace MirageSetup
                 }
                 g.Restore(state);
                 Art.Label(g,Text,x+24,0,w-x-24,h,14,!Enabled?Art.Soft:hot?accent:Art.Text);
+            }else if(Kind=="component"){
+                Art.Box(g,1,1,w-2,h-2,7,Hover?Art.C(0x323949):Art.Panel,edge);
+                Art.Label(g,Text,14,0,145,h,14,Art.Text);
+                Art.Label(g,Subtitle,160,0,w-278,h,13,Art.Dim);
+                Art.Label(g,Description,w-117,0,85,h,13,Selected?Art.Mint:Art.Blue,false,true);
+                Art.Line(g,Art.Soft,1.5f,w-22,h/2-4,w-18,h/2,w-22,h/2+4);
             }else if(Kind=="folder"){
                 Art.Box(g,1,1,w-2,h-2,6,Hover?Art.C(0x323949):Art.Panel,edge);
                 Art.Line(g,Art.Gold,1.5f,14,24,14,12,20,12,22,14,30,14,30,24,14,24);

@@ -1,11 +1,35 @@
 {
   "globals": {
+    "guide": "#485367",
+    "active_guide": "#EFBB6D",
+    "stack_guide": "#485367",
     "caret": "#CED0D6",
     "block_caret": "#CED0D600",
     "block_caret_border": "#CED0D600",
     "block_caret_underline": "#CED0D600"
   },
   "rules": [
+    {
+      "scope": "comment",
+      "foreground": "#92A2B9",
+      "font_style": ""
+    },
+    {
+      "scope": "mirage.comment.tag",
+      "foreground": "#FFCF77",
+      "background": "#413B35",
+      "font_style": "bold"
+    },
+    {
+      "scope": "mirage.pair",
+      "foreground": "#FFEDC4",
+      "background": "#50505A"
+    },
+    {
+      "scope": "mirage.unmatched",
+      "foreground": "#FF9292",
+      "background": "#4C303D"
+    },
     {
       "scope": "bracketdepth.level0",
       "foreground": "#C285FF",

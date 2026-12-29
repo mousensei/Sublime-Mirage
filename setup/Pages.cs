@@ -25,16 +25,19 @@ namespace MirageSetup
                         (profile.SameVersion?"切换时保留个人设置和原始备份。":"切换时将一并更新到 v"+Profile.ReleaseVersion+"，保留原始备份。"):profile.Need==Requirement.Editor?
                         "将从官网下载评估版。持续使用 Sublime Text 需购买许可。":
                         "安装前自动备份配置，以后可用本程序还原。");
-                    Art.Label(g,appearance?"保留会话恢复、关闭窗口、自动换行与代码补全设置。":"隐藏诊断提示，关闭最后一个标签时关窗，重启不恢复标签。",
+                    Art.Label(g,appearance?"保留会话恢复、关闭窗口、自动换行与代码补全设置。":"关闭最后一个标签时关窗，重启不恢复标签。",
                         322,286,510,28,13,appearance?Art.Dim:Art.Gold);
                 }else if(page==ScreenMode.Manage){
-                    Title(g,"管理 Sublime Mirage","已安装 "+profile.VersionLabel+"    /    当前模式为"+(profile.IsAppearance?"仅外观":"完整体验"));
+                    Title(g,"管理 Sublime Mirage","已安装 "+profile.VersionLabel+"    /    当前模式为"+profile.ModeLabel);
                     Art.Box(g,322,110,500,123,10,Art.Panel,Art.Stroke);
                     string heading=profile.Newer?"当前版本较新":profile.SameVersion?"修复当前安装":"更新至 v"+Profile.ReleaseVersion;
                     Art.Label(g,heading,343,124,450,33,17,Art.Text,true);
                     string details=profile.Newer?"为保护现有配置，此安装程序不会降级。":
-                        "保留当前模式、个人设置和首次安装前的备份。\n"+(profile.IsAppearance?
-                        "仅外观模式将沿用原有会话与退出设置。":"按需检测 Windows 和 WSL 环境，缺少服务时保留基础编辑。");
+                        "保留个人设置和首次安装前的备份。\n"+(profile.IsAppearance?
+                        "切换到轻量体验后，可按需安装格式化工具和 LSP。":
+                        !profile.SameVersion?"升级为轻量体验，默认关闭 LSP，之后可在可选组件中启用。":
+                        profile.HasLsp?"已启用 LSP，将按需检测 Windows 和 WSL 开发环境。":
+                        "JSON 格式化已内置，其他格式化工具和 LSP 可单独选装。");
                     Art.Label(g,details,343,160,455,59,14,Art.Dim,false,false,true);
                 }else{
                     Title(g,"卸载并还原","此目录已经安装过 Sublime Mirage。");
@@ -57,6 +60,8 @@ namespace MirageSetup
                     folder=@"%LOCALAPPDATA%\Programs\Sublime Text (Mirage)"+(profile.ChoosingInstall?"":@"\Data");
                 else if(folder==Profile.DefaultRoot)folder=@"%APPDATA%\Sublime Text";
                 Art.Label(g,folder,397,371,323,41,13,Art.Dim,false,false,true,"Segoe UI");
+            }else if(page==ScreenMode.Components){
+                Title(g,"可选组件","点击查看版本、来源和大小。JSON 格式化已内置，外部工具仅供查看。");
             }else if(page==ScreenMode.Help){
                 Title(g,"自动安装详情","仅下载缺少的组件，写入前校验文件。");
                 var steps=new[]{
@@ -71,12 +76,12 @@ namespace MirageSetup
                     Art.Label(g,steps[i],373,120+76*i,445,60,14,Art.Text,false,false,true);
                 }
             }else if(page==ScreenMode.Progress){
-                Title(g,restoring?"正在还原配置":maintaining?"正在更新配置":"正在安装","请保持此窗口打开，暂时不要启动 Sublime Text。");
+                Title(g,componentBusy?"正在管理组件":restoring?"正在还原配置":maintaining?"正在更新配置":"正在安装","请保持此窗口打开，暂时不要启动 Sublime Text。");
                 Art.Label(g,stage,322,200,375,36,16,Art.Text,true);
                 Art.Label(g,percent+"%",737,200,84,36,20,Art.Gold,true,true);
                 Art.Box(g,323,251,496,10,5,Art.Stroke,Color.Transparent);
                 if(percent>0) Art.Box(g,323,251,Math.Max(10,496*percent/100),10,5,Art.Gold,Color.Transparent);
-                if(!restoring && !maintaining)Art.Label(g,FirstRunPrompt.Tip,322,288,498,70,14,Art.Dim,false,false,true);
+                if(!restoring && !maintaining && !componentBusy)Art.Label(g,FirstRunPrompt.Tip,322,288,498,70,14,Art.Dim,false,false,true);
             }else{
                 bool ok=page==ScreenMode.Done;
                 Color ink=ok?Art.Mint:Art.Gold;
@@ -85,7 +90,7 @@ namespace MirageSetup
                 else Art.Label(g,"!",323,40,60,62,32,ink,true,true);
                 Art.Label(g,ok?(restoring?"已还原原有配置":maintaining?"配置已更新":"配置安装完成"):"操作未完成",319,122,501,50,25,Art.Text,true);
                 string desc=ok?(restoring?"现在可以重新打开 Sublime Text。备份已在数据目录中归档。":
-                    maintaining?"当前模式为"+(appearance?"仅外观":"完整体验")+"。请重新打开 Sublime Text。":(started?"已启动 Sublime Text。\n":"请打开 Sublime Text。\n")+FirstRunPrompt.Tip):message;
+                    maintaining?"当前模式为"+(appearance?"仅外观":InstallMode=="update-full"?"轻量体验 + LSP":"轻量体验")+"。请重新打开 Sublime Text。":(started?"已启动 Sublime Text。\n":"请打开 Sublime Text。\n")+FirstRunPrompt.Tip):message;
                 Art.Label(g,desc,321,178,500,ok?86:203,15,Art.Dim,false,false,true);
                 if(ok){
                     Art.Label(g,message,321,270,500,85,13,Art.Gold,false,false,true);

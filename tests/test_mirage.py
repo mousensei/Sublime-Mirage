@@ -350,6 +350,101 @@ class Install(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
+    def test_light_profile_cycle(self):
+        original = self.pc.read_bytes()
+        m.install(self.root, "light")
+        prefs = m.decode(self.prefs.read_bytes())
+        self.assertTrue(prefs["word_wrap"] and prefs["indent_subsequent_lines"])
+        self.assertEqual(prefs["indent_guide_options"], ["draw_normal", "draw_active_single"])
+        self.assertEqual((prefs["line_padding_top"], prefs["line_padding_bottom"]), (1, 1))
+        self.assertFalse(prefs["auto_complete"])
+        self.assertTrue(prefs["close_windows_when_empty"])
+        self.assertNotIn("match_brackets", prefs)
+        self.assertEqual(m.decode(self.pc.read_bytes())["installed_packages"],
+                         ["custom", "ayu", "A File Icon", "LocalizedMenu"])
+        self.assertEqual(prefs["fallback_encoding"], "Chinese (GB18030)")
+        self.assertFalse(list(self.user.glob("LSP*")))
+        self.assertFalse((self.user / "MirageEnvironment.py").exists())
+        bindings = m.decode((self.user / m.KEYS).read_bytes())
+        self.assertIn({"keys": ["ctrl+alt+l"], "command": "mirage_format"}, bindings)
+        self.assertIn({"keys": ["f12"], "command": "mirage_goto_definition"}, bindings)
+        m.maintain(self.root, "full")
+        self.assertTrue((self.user / "MirageEnvironment.py").exists())
+        m.maintain(self.root, "light")
+        self.assertFalse((self.user / "MirageEnvironment.py").exists())
+        self.assertNotIn("LSP", m.decode(self.pc.read_bytes())["installed_packages"])
+        m.maintain(self.root, "appearance")
+        self.assertNotIn("word_wrap", m.decode(self.prefs.read_bytes()))
+        m.uninstall(self.root)
+        self.assertEqual(self.pc.read_bytes(), original)
+        self.assertEqual(self.prefs.read_bytes(), self.orig)
+
+    def test_merge_disabled_packages_added_after_full_install(self):
+        m.install(self.root, "full")
+        prefs = m.decode(self.prefs.read_bytes())
+        self.assertNotIn("ignored_packages", prefs)
+        prefs["ignored_packages"] = ["Vintage"]
+        self.prefs.write_bytes(m.dump(prefs))
+        m.maintain(self.root, "light")
+        ignored = m.decode(self.prefs.read_bytes())["ignored_packages"]
+        self.assertEqual(set(ignored), {"Vintage", *m.FULL})
+        m.maintain(self.root, "full")
+        self.assertEqual(m.decode(self.prefs.read_bytes())["ignored_packages"], ["Vintage"])
+
+    def test_disable_only_mirage_lsp_packages(self):
+        self.pc.write_bytes(m.dump({"installed_packages": ["LSP", "LSP-css", "personal"]}))
+        self.prefs.write_bytes(m.dump({"ignored_packages": ["Vintage"]}))
+        m.install(self.root, "full")
+        m.maintain(self.root, "light")
+        for _ in range(2):
+            ignored = m.decode(self.prefs.read_bytes())["ignored_packages"]
+            self.assertTrue({"Vintage", "LSP-pyright", "LSP-ruff"}.issubset(ignored))
+            self.assertTrue(set(ignored).isdisjoint({"LSP", "LSP-css", "personal"}))
+            m.maintain(self.root, "light")
+        m.maintain(self.root, "full")
+        self.assertEqual(m.decode(self.prefs.read_bytes())["ignored_packages"], ["Vintage"])
+        m.uninstall(self.root)
+        self.assertEqual(m.decode(self.prefs.read_bytes())["ignored_packages"], ["Vintage"])
+
+    def test_light_preserves_custom_chords(self):
+        keys = self.user / m.KEYS
+        personal = [{"keys": ["alt+ctrl+l"], "command": "my_format"},
+                    {"keys": ["f12"], "command": "my_jump"}]
+        keys.write_bytes(m.dump(personal))
+        m.install(self.root, "light")
+        bindings = m.decode(keys.read_bytes())
+        self.assertEqual(bindings[:2], personal)
+        self.assertNotIn("mirage_format", [x["command"] for x in bindings])
+        self.assertEqual([x for x in bindings if x["keys"] == ["f12"]], personal[1:])
+
+    def test_mouse_and_navigation_shortcuts(self):
+        mouse = self.user / "Default (Windows).sublime-mousemap"
+        personal = [{"button": "button4", "modifiers": [], "command": "personal"}]
+        mouse.write_bytes(m.dump(personal))
+        m.install(self.root, "light")
+        shortcuts = m.decode(mouse.read_bytes())
+        self.assertEqual([s for s in shortcuts if s["button"] == "button4"], personal)
+        self.assertIn("jump_forward", [s["command"] for s in shortcuts])
+        bindings = m.decode((self.user / m.KEYS).read_bytes())
+        self.assertIn({"keys": ["ctrl+b"], "command": "mirage_goto_definition"}, bindings)
+        m.maintain(self.root, "appearance")
+        self.assertEqual(m.decode(mouse.read_bytes()), personal)
+
+    def test_context_keeps_appearance_native(self):
+        view = MagicMock()
+        view.file_name.return_value = "file.py"
+        view.is_read_only.return_value = False
+        view.substr.return_value = "hello"
+        nodes = [{"command": "goto_definition"}, {"command": "copy"}]
+        with patch.object(frame, "menu_source", return_value=nodes):
+            for reading in (True, False):
+                with patch.object(st, "load_settings", return_value={"reading": reading}):
+                    _, cmds = frame.context_tree(MagicMock(), view, {"x": 1, "y": 2})
+                    names = [k for k, _ in cmds.values()]
+                    self.assertEqual("mirage_format" in names, reading)
+                    self.assertEqual("mirage_goto_definition" in names, reading)
+                    self.assertEqual("goto_definition" in names, not reading)
+
     def test_full_rollback(self):
         original = {p.name: p.read_bytes() for p in self.user.iterdir()}
         m.install(self.root, "full")
@@ -508,8 +603,8 @@ class Install(unittest.TestCase):
         m.install(self.root, "full")
         self.assertIn("LSP-ruff", m.decode(self.pc.read_bytes())["installed_packages"])
         bindings = m.decode((self.user / m.KEYS).read_bytes())
-        self.assertIn({"keys": ["ctrl+alt+l"], "command": "lsp_format_document"}, bindings)
-        self.assertEqual(len(bindings), 3)
+        self.assertIn({"keys": ["ctrl+alt+l"], "command": "mirage_format"}, bindings)
+        self.assertIn({"keys": ["f12"], "command": "mirage_goto_definition"}, bindings)
         self.assertIn({"keys": ["alt+/"], "command": "auto_complete",
                        "args": {"disable_auto_insert": True}}, bindings)
         prefs = m.decode(self.prefs.read_bytes())
@@ -572,12 +667,15 @@ class Install(unittest.TestCase):
     def test_independent_shortcut_conflicts(self):
         keys = self.user / m.KEYS
         for chord, added in (("alt+ctrl+l", "toggle_compact_window_frame"),
-                             ("ctrl+alt+shift+t", "lsp_format_document")):
+                             ("ctrl+alt+shift+t", "mirage_format")):
             with self.subTest(chord=chord):
                 original = m.dump([{"keys": [chord], "command": "mine"}])
                 keys.write_bytes(original)
                 m.install(self.root, "full")
-                self.assertEqual([b["command"] for b in m.decode(keys.read_bytes())], ["mine", added, "auto_complete"])
+                commands = [b["command"] for b in m.decode(keys.read_bytes())]
+                self.assertEqual(commands[:3], ["mine", added, "auto_complete"])
+                self.assertEqual(sum(set(b["keys"][0].split("+")) == set(chord.split("+"))
+                                     for b in m.decode(keys.read_bytes())), 1)
                 m.uninstall(self.root)
                 self.assertEqual(keys.read_bytes(), original)
 

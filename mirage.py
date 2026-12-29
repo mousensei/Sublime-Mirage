@@ -21,8 +21,9 @@ PC = "Package Control.sublime-settings"
 PREFS = "Preferences.sublime-settings"
 AYU = Path("Installed Packages/ayu.sublime-package")
 COMMON = ["ayu", "A File Icon", "LocalizedMenu"]
+MOUSE = "Default (Windows).sublime-mousemap"
+MODES = ("light", "full", "appearance")
 FULL = [
-    "ConvertToUTF8",
     "LSP",
     "LSP-css",
     "LSP-html",
@@ -36,7 +37,7 @@ MISSING = object()
 # Match quoted strings first, so paths, escaped quotes and URLs remain intact.
 TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|//[^\r\n]*|/\*.*?\*/|,(?=\s*[}\]])', re.S)
 STATE = "Sublime-Mirage-Backup"
-VERSION = "1.9.0"
+VERSION = "2.0.0"
 
 
 def step(value, phase):
@@ -176,7 +177,8 @@ def shortcut_taken(current, binding):
     for entry in current:
         if not isinstance(entry, dict):
             continue
-        if entry.get("command") == binding["command"]:
+        if (entry.get("command") == binding["command"]
+                and binding["command"] not in ("mirage_goto_definition", "toggle_setting")):
             return True
         keys = entry.get("keys")
         if (
@@ -189,7 +191,16 @@ def shortcut_taken(current, binding):
     return False
 
 
-def prepare(root, mode, originals=None):
+def mouse_taken(current, binding):
+    def chord(item):
+        return item.get("button"), item.get("count", 1), sorted(item.get("modifiers", []))
+    return any(chord(item) == chord(binding) for item in current if isinstance(item, dict))
+
+
+def prepare(root, mode, originals=None, detached=()):
+    if mode not in MODES:
+        raise ValueError("Invalid profile")
+    reading = mode != "appearance"
     plan = {}
 
     def prior(name):
@@ -226,6 +237,11 @@ def prepare(root, mode, originals=None):
         return decode((BASE / "config" / name).read_bytes())
 
     for f in sorted((BASE / "preset").rglob("*")):
+        if not reading and f.name in {
+            "MirageReading.py", "MirageReading.sublime-commands", "MirageFormat.py",
+            "mirage_tools.py", "format_bridge.py",
+        }:
+            continue
         if mode != "full" and f.name in {
             "MirageJdtls.py", "MirageEnvironment.py", "MirageEnvironment.sublime-commands",
             "mirage_wsl.py", "Main.sublime-menu",
@@ -286,27 +302,41 @@ def prepare(root, mode, originals=None):
     updated = current.copy()
     for binding in config("keys.json"):
         command = binding["command"]
-        if command != "toggle_compact_window_frame" and mode != "full":
+        if command != "toggle_compact_window_frame" and not reading:
             continue
         if shortcut_taken(updated, binding):
-            label = {"lsp_format_document": "LSP: Format File", "auto_complete": "Show Completions",
+            label = {"mirage_format": "Format File", "mirage_goto_definition": "Local Definition",
+                     "toggle_setting": "Word Wrap", "jump_back": "Jump Back",
+                     "jump_forward": "Jump Forward", "auto_complete": "Show Completions",
                      "toggle_compact_window_frame": "Toggle Title Bar"}[command]
             print("Existing shortcut preserved. Use command palette:", label)
         else:
             updated.append(binding)
     if updated != current:
         add(USER / KEYS, dump(updated), keymap)
+    if reading:
+        original = prior(USER / MOUSE)
+        buttons = decode(original) if original else []
+        if not isinstance(buttons, list):
+            raise ValueError("Bad mousemap")
+        extra = [item for item in config("mouse.json") if not mouse_taken(buttons, item)]
+        if extra:
+            add(USER / MOUSE, dump(buttons + extra), original)
     settings(PC, COMMON + (FULL if mode == "full" else []))
     settings("LocalizedMenu.sublime-settings", {"locale": "zh_CN"})
     settings("MirageWindow.sublime-settings", {
-        "status_bar": False, "minimap": False, "close_folder_on_last_tab": mode == "full",
+        "status_bar": False, "minimap": False, "close_folder_on_last_tab": reading,
+        "reading": reading,
     })
     prefs = {
         "color_scheme": "ayu-mirage.sublime-color-scheme",
         "theme": "ayu-mirage.sublime-theme",
         "file_icon_theme": "A File Icon.sublime-file-icons",
         "font_size": 16,
-        "match_brackets": False,
+        "line_padding_top": 1,
+        "line_padding_bottom": 1,
+        "draw_indent_guides": True,
+        "indent_guide_options": ["draw_normal", "draw_active_single"],
         "caret_style": "smooth",
         "caret_extra_width": 1,
         "caret_extra_top": 2,
@@ -324,11 +354,19 @@ def prepare(root, mode, originals=None):
         prefs["mirage_python"] = python
     elif not FROZEN:
         prefs["compact_window_frame"] = False
-    if mode == "full":
+    if reading:
+        prefs.update(fallback_encoding="Chinese (GB18030)", show_encoding=True, show_line_endings=True, indent_subsequent_lines=True)
         prefs.update(close_windows_when_empty=True, hot_exit="disabled", hot_exit_projects=False)
         prefs.update(word_wrap=True, wrap_width=0, index_files=True, show_definitions=False)
         prefs.update(auto_complete=False, auto_complete_delay=300, auto_complete_include_snippets=True,
                      auto_complete_include_snippets_when_typing=False, auto_complete_commit_on_tab=True)
+    if detached:
+        # Package Control can leave downloads installed after a profile switch.
+        # Disable only adapters we added, never the user's original packages.
+        original = prior(USER / PREFS)
+        ignored = decode(original).get("ignored_packages", []) if original else []
+        prefs["ignored_packages"] = list(dict.fromkeys([*ignored, *sorted(detached)]))
+    if mode == "full":
         settings("LSP.sublime-settings", config("lsp.json"))
         capabilities = config("capabilities.json")
         for pkg in FULL:
@@ -398,6 +436,8 @@ def transition(before, after, current):
                 continue
             if isinstance(item, dict) and item.get("keys") and "command" in item and shortcut_taken(result, item):
                 continue
+            if isinstance(item, dict) and item.get("button") and mouse_taken(result, item):
+                continue
             result.append(item)
         return result
     return current
@@ -413,6 +453,10 @@ def update_settings(name, applied, desired, actual):
             if key not in current.get("mirage_pending_assets", {}):
                 before[key] = value
         current.pop("mirage_pending_assets", None)
+        # Sublime may create ignored_packages after installation (e.g. Vintage).
+        # Merge newly disabled adapters with that list instead of treating it as a replacement.
+        if isinstance(after, dict) and "ignored_packages" in after and "ignored_packages" in current:
+            before.setdefault("ignored_packages", [])
     result = transition(before, after, current)
     return desired if result == after else dump(result)
 
@@ -428,10 +472,10 @@ def maintain(root, mode):
         version, installed = metadata.read_text(encoding="ascii").split()
         if tuple(map(int, version.split("."))) > tuple(map(int, VERSION.split("."))):
             raise ValueError("Already installed a newer version")
-        if installed not in ("full", "appearance"):
+        if installed not in MODES:
             raise ValueError("Invalid profile")
     entries = decode((backup / "manifest.json").read_bytes())
-    if not isinstance(entries, dict) or not entries or mode not in ("full", "appearance"):
+    if not isinstance(entries, dict) or not entries or mode not in MODES:
         raise ValueError("Invalid installation record")
     originals, snapshot = {}, {}
     for name, entry in entries.items():
@@ -446,7 +490,19 @@ def maintain(root, mode):
         snapshot[name] = actual
         originals[name] = (backup / "before" / name).read_bytes() if entry["existed"] else None
 
-    plan = prepare(root, mode, originals)
+    detached = set()
+    if mode != "full":
+        for filename, key in ((PC, "installed_packages"), (PREFS, "ignored_packages")):
+            name = str(USER / filename)
+            if name not in originals:
+                continue
+            applied = (backup / "applied" / name).read_bytes()
+            if hashlib.sha256(applied).hexdigest() != entries[name]["after"]:
+                raise ValueError("Invalid applied settings: " + name)
+            old = decode(originals[name] or b"{}")
+            added = set(decode(applied).get(key, [])) - set(old.get(key, []))
+            detached.update(added.intersection(FULL))
+    plan = prepare(root, mode, originals, detached)
     starter = str(Path("MirageRuntime/MirageStart.exe"))
     if starter in originals and starter not in plan:
         raise ValueError("Cannot rebuild startup helper")
@@ -641,6 +697,34 @@ def uninstall(root, *, written=None):
     print("Third-party packages and fonts are not deleted by this script.")
 
 
+def tool_action(root, mode, tool):
+    record = root / STATE / "profile.txt"
+    if not record.is_file() or record.read_text(encoding="ascii").split()[-1:] not in (["light"], ["full"]):
+        raise ValueError("请先安装轻量体验。")
+    # Use the bundled manager, never load code from the selected data directory.
+    manager = runpy.run_path(str(BASE / "preset/CompactFrameSupport/mirage_tools.py"))
+    catalog = manager["CATALOG"]
+    if mode == "tools":
+        for key, info in catalog.items():
+            size = "{:.2f} MB".format(info["size"] / (1024 * 1024))
+            state = manager["status"](root, key)
+            source = info["url"]
+            if state == "external":
+                source = manager["resolve"](root, key) or "PATH"
+            elif state in ("managed", "update"):
+                mb = manager["footprint"](root, key) / (1024 * 1024)
+                size = "占用 {:.2f} MB，下载 {}".format(mb, size)
+            print("\t".join((key, info["name"], info["version"], state, size, source)))
+    elif tool not in catalog:
+        raise ValueError("未知的格式化工具。")
+    elif mode == "tool-install":
+        manager["install"](root, tool)
+    elif mode == "tool-remove":
+        manager["remove"](root, tool)
+    else:
+        raise ValueError("未知组件操作。")
+
+
 def main():
     if os.environ.get("MIRAGE_SETUP_PROGRESS") == "1":
         for stream in (sys.stdout, sys.stderr):
@@ -651,7 +735,9 @@ def main():
         runpy.run_path(str(Path(sys._MEIPASS) / "controls.pyw"), run_name="__main__")
         return
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["full", "appearance", "uninstall", "launcher", "update-full", "update-appearance"])
+    actions = ("tools", "tool-install", "tool-remove")
+    parser.add_argument("mode", choices=[*MODES, *actions, "uninstall", "launcher", *("update-" + m for m in MODES)])
+    parser.add_argument("--tool", help="Optional formatter identifier")
     parser.add_argument("--data", type=Path, help="Sublime data directory containing Packages")
     args = parser.parse_args()
     if sys.platform != "win32" or sys.getwindowsversion().build < 22000:
@@ -671,7 +757,9 @@ def main():
         )
         if b"sublime_text.exe" in processes.lower():
             raise ValueError("Save your documents and exit Sublime Text before continuing.")
-    if args.mode == "uninstall":
+    if args.mode in actions:
+        tool_action(root, args.mode, args.tool)
+    elif args.mode == "uninstall":
         uninstall(root)
     elif args.mode.startswith("update-"):
         maintain(root, args.mode[7:])

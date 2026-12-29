@@ -28,7 +28,10 @@ namespace MirageSetup
         internal string LaunchPath {get {
             return StarterHash!=null && File.Exists(Starter) && Bootstrap.Matches(Starter,StarterHash) ? Starter : Editor;
         }}
-        public bool Installed,MissingManager,RecommendAppearance,IsAppearance;
+        public bool Installed,MissingManager,IsAppearance,HasLsp;
+        internal bool CanManageComponents {get {return Installed && SameVersion && !IsAppearance && Need==Requirement.Ready;}}
+        internal string LspAction {get {return HasLsp?"update-light":"update-full";}}
+        internal string ModeLabel {get {return IsAppearance?"仅外观":HasLsp?(SameVersion?"轻量体验 + LSP":"完整体验"):"轻量体验";}}
         internal Version InstalledVersion;
         internal static readonly Version CurrentVersion=Assembly.GetExecutingAssembly().GetName().Version;
         internal static readonly Version ReleaseVersion=new Version(CurrentVersion.Major,CurrentVersion.Minor,CurrentVersion.Build);
@@ -39,27 +42,23 @@ namespace MirageSetup
         bool ReadProfile(string backup)
         {
             InstalledVersion=null;
-            IsAppearance=RecommendAppearance=false;
+            IsAppearance=HasLsp=false;
+            if(!Installed)return true;
             try{
-                if(!Installed){
-                    string user=Path.Combine(Root,@"Packages\User");
-                    RecommendAppearance=selection!=Destination.NewPortable && !ChoosingInstall && Directory.Exists(user) &&
-                        (Directory.GetFiles(user,"*.sublime-settings").Length>0 ||
-                         Directory.GetFiles(user,"*.sublime-keymap").Length>0);
-                    return true;
-                }
                 string metadata=Path.Combine(backup,"profile.txt");
                 if(File.Exists(metadata)){
                     var parts=File.ReadAllText(metadata).Trim().Split(' ');
                     if(parts.Length!=2 || !Version.TryParse(parts[0],out InstalledVersion)
-                        || (parts[1]!="full" && parts[1]!="appearance"))return false;
+                        || (parts[1]!="light" && parts[1]!="full" && parts[1]!="appearance"))return false;
                     IsAppearance=parts[1]=="appearance";
+                    HasLsp=parts[1]=="full";
                 }else{
                     // Earlier manifests contain file paths, without an explicit mode or version.
                     string manifest=File.ReadAllText(Path.Combine(backup,"manifest.json"));
                     if(!manifest.TrimStart().StartsWith("{") || !manifest.Contains("\"after\""))return false;
                     IsAppearance=!manifest.Contains("MirageJdtls.py\"") && !manifest.Contains("LSP-")
                         && !manifest.Contains("LSP.sublime-settings\"");
+                    HasLsp=!IsAppearance;
                 }
                 return true;
             }catch(IOException){return false;}
@@ -231,9 +230,15 @@ namespace MirageSetup
             return "请检查数据目录和配置文件。\n"+error;
         }
 
-        public static string Run(string root,string mode,Action<int,string> progress,Profile profile=null)
+        public static string Run(string root,string mode,Action<int,string> progress,Profile profile=null,string tool=null)
         {
-            if (mode!="full" && mode!="appearance" && mode!="uninstall" && mode!="launcher" && mode!="update-full" && mode!="update-appearance") throw new ArgumentException("无效的安装选项。");
+            bool toolAction=mode=="tool-install" || mode=="tool-remove";
+            if(toolAction ? !ToolInfo.ValidId(tool) : tool!=null ||
+                (mode!="tools" && mode!="light" && mode!="full" && mode!="appearance" && mode!="uninstall"
+                && mode!="launcher" && mode!="update-light" && mode!="update-full" && mode!="update-appearance"))
+                throw new ArgumentException("无效的安装选项。");
+            string command=toolAction ? mode+" --tool "+tool : mode;
+            var listing=new StringBuilder();
             string temp=Path.Combine(Path.GetTempPath(),"SublimeMirage-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try
@@ -241,7 +246,7 @@ namespace MirageSetup
                 Unpack(temp,progress);
                 string app=Path.Combine(temp,"Sublime-Mirage");
                 string exe=Path.Combine(app,@"runtime\Mirage.exe");
-                var info=new ProcessStartInfo(exe,mode+" --data \""+Path.Combine(root,".")+"\""){
+                var info=new ProcessStartInfo(exe,command+" --data \""+Path.Combine(root,".")+"\""){
                     WorkingDirectory=app,UseShellExecute=false,CreateNoWindow=true,
                     RedirectStandardError=true,RedirectStandardOutput=true,
                     StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
@@ -259,6 +264,7 @@ namespace MirageSetup
                     string line;
                     while ((line=child.StandardOutput.ReadLine())!=null)
                     {
+                        if(mode=="tools"){listing.AppendLine(line);continue;}
                         if (line.StartsWith("@step "))
                         {
                             var part=line.Split(' ');
@@ -275,10 +281,10 @@ namespace MirageSetup
                     }
                     child.WaitForExit();
                     string error=errors.Result.Trim();
-                    if (child.ExitCode!=0) throw new InvalidOperationException(Explain(error));
+                    if (child.ExitCode!=0) throw new InvalidOperationException(toolAction || mode=="tools" ? "组件操作未完成。\n"+error : Explain(error));
                 }
                 progress(100,"已完成");
-                return string.Join(" ",warnings);
+                return mode=="tools"?listing.ToString():string.Join(" ",warnings);
             }
             finally
             {
