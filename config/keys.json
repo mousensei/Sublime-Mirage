@@ -1,5 +1,10 @@
 [
     { "keys": ["ctrl+alt+shift+t"], "command": "toggle_compact_window_frame" },
-    { "keys": ["ctrl+alt+l"], "command": "lsp_format_document" },
-    { "keys": ["alt+/"], "command": "auto_complete", "args": { "disable_auto_insert": true } }
+    { "keys": ["ctrl+alt+l"], "command": "mirage_format" },
+    { "keys": ["alt+/"], "command": "auto_complete", "args": { "disable_auto_insert": true } },
+    { "keys": ["f12"], "command": "mirage_goto_definition" },
+    { "keys": ["ctrl+b"], "command": "mirage_goto_definition" },
+    { "keys": ["ctrl+alt+left"], "command": "jump_back" },
+    { "keys": ["ctrl+alt+right"], "command": "jump_forward" },
+    { "keys": ["alt+z"], "command": "toggle_setting", "args": { "setting": "word_wrap" } }
 ]

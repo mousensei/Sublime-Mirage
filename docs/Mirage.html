@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mirage · 代码阅读对比</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#171b25;color:#d9dfeb;font:15px/1.6 'Microsoft YaHei','Noto Sans CJK SC',sans-serif}
+main{max-width:1120px;width:94%;margin:4vh auto}
+header,.controls,fieldset,.info,.title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.info{justify-content:space-between}h1{font-size:22px;font-weight:600;margin:0}
+mark{color:#ffd280;background:none;font:600 18px 'Maple Mono NF CN',monospace}
+.controls{gap:12px 24px;margin:22px 0}
+fieldset{border:0;gap:0;margin:0;padding:0}
+.caption{color:#b8c4d8;margin-right:10px}
+button{font:inherit;color:#bdc8dd;background:#252d3d;border:0;padding:6px 11px;cursor:pointer}
+button:first-of-type{border-radius:6px 0 0 6px}button:last-of-type{border-radius:0 6px 6px 0}
+button:hover{color:white;background:#394254}button[aria-pressed=true]{background:#ffd280;color:#252731}
+article{background:#242937;border:1px solid #3b4356;border-radius:10px;overflow:hidden}
+.title{font-size:15px;background:#1e2431;height:44px;color:#d7dfef;padding:0 18px}
+.title:before{content:"";width:7px;height:7px;border-radius:50%;background:#ffcc73}
+.code{font:16px/var(--lh,26px) 'Maple Mono NF CN',Consolas,monospace;overflow-x:auto;padding:16px 0;color:#cbd4e3;font-variant-ligatures:none;tab-size:4}
+.row{display:flex;min-width:100%;width:max-content;padding-right:15px}
+.wrap .row{width:100%}.row.focus{background:#202531}
+.num{color:#75829a;text-align:right;box-sizing:content-box;width:3ch;padding-right:2ch;flex-shrink:0;user-select:none}
+.focus .num{color:#ffe1a5}
+.src{display:block;position:relative;white-space:pre;min-width:0;flex:1}
+.wrap .src{white-space:pre-wrap;overflow-wrap:anywhere}
+i{position:absolute;inset-block:0;border-left:1px dashed #485367;pointer-events:none}
+.active .focusGuide{border-left:1.5px solid #efbb6d}
+.kw{color:#ffad63}.fn{color:#ffcf77}.str{color:#c6e780}.cm{color:#92a2b9}.br0{color:#c285ff}.br1{color:#00e7ab}.br2{color:#ff7880}.br3{color:#ffcc66}
+.info{color:#a3b1c6;font-size:14px;margin:13px 0}p{margin:0}
+@media(max-width:600px){.num{padding-right:1ch;width:2.5ch}main{width:96%}.controls{gap:10px}.code{font-size:14px}}
+</style>
+<main>
+<header><h1><mark>Mirage</mark>　代码阅读对比</h1><span class="caption">浏览器模拟 · 不会更改编辑器设置</span></header>
+<div class="controls">
+<fieldset aria-label="缩进线" data-key="guide"><span class="caption">缩进线</span><button>普通</button><button>突出当前层</button></fieldset>
+<fieldset aria-label="长行" data-key="wrap"><span class="caption">长行</span><button>横向滚动</button><button>自动换行</button></fieldset>
+<fieldset aria-label="每行上下各加的间距" data-key="pad"><span class="caption">上下各加</span><button>0 px</button><button>1 px</button><button>2 px</button></fieldset>
+</div>
+<article><div class="title">OrderService.java</div><div class="code" tabindex="0" aria-label="Java 代码示例"></div></article>
+<div class="info"><p>点一行代码移动高亮。拖窄窗口，观察第 8 行的显示变化。</p><p id="status" aria-live="polite"></p></div>
+</main>
+<script>
+const sample=[
+'public class OrderService {',
+'    public void ship(Order order) {',
+'        // 只处理库存充足的商品',
+'        for (Item item : order.items()) {',
+'            if (item.inStock()) {',
+'                reserve(item);',
+'                pack(item);',
+'                logger.info("Preparing shipment for order {} at warehouse {} with delivery method {}", order.id(), warehouse.name(), order.deliveryMethod());',
+'            }',
+'        }',
+'        notifyCustomer(order);',
+'    }',
+'}'];
+let options={guide:1,wrap:1,pad:1,focus:6};
+function paint(s){
+ let level=0;
+ return s.replace(/\/\/.*|"[^"]*"|\b(public|class|void|for|if)\b|\w+(?=\()|[(){}]/g,word=>{
+ let c=word.startsWith('//')?'cm':word.startsWith('"')?'str':/^(public|class|void|for|if)$/.test(word)?'kw':word==='('?'br'+level++:word===')'?'br'+--level:word==='{'||word==='}'?'br0':'fn';
+ return '<span class="'+c+'">'+word+'</span>'})
+}
+function render(el,lines,opt,base=24){
+ el.className='code'+(opt.wrap?' wrap':'')+(opt.guide?' active':'');
+ el.style.setProperty('--lh',(base+opt.pad*2)+'px');
+ const depths=lines.map(s=>s.length-s.trimStart().length);
+ const target=depths[opt.focus]-4;
+ let start=opt.focus,end=opt.focus;
+ while(start>0&&depths[start-1]>target)start--;
+ while(end+1<lines.length&&depths[end+1]>target)end++;
+ el.innerHTML=lines.map((s,n)=>{
+ let guides='';
+ for(let i=0;i<depths[n];i+=4)guides+='<i class="'+(n>=start&&n<=end&&i===target?'focusGuide':'')+'" style="left:'+i+'ch"></i>';
+ return '<div data-line="'+n+'" class="row'+(n===opt.focus?' focus':'')+'"><span class="num">'+(n+1)+'</span><span class="src" style="padding-left:'+depths[n]+'ch">'+guides+paint(s.trimStart())+'</span></div>'
+ }).join('');
+ el.scrollLeft=0
+}
+const box=document.querySelector('.code');
+function status(){
+ const lines=Math.round((box.scrollHeight-32)/(24+2*options.pad));
+ document.querySelector('#status').textContent='13 行源码 · 显示为 '+lines+' 行';
+}
+function update(){
+ document.querySelectorAll('fieldset').forEach(f=>f.querySelectorAll('button').forEach((b,i)=>{
+ b.setAttribute('aria-pressed',options[f.dataset.key]===i);
+ b.onclick=()=>{options[f.dataset.key]=i;update()}
+ }));
+ render(box,sample,options);status()
+}
+box.onclick=e=>{const row=e.target.closest('.row');if(row){let x=box.scrollLeft;options.focus=Number(row.dataset.line);update();box.scrollLeft=x}}
+update();new ResizeObserver(status).observe(box);document.fonts.ready.then(status)
+</script>
+</html>

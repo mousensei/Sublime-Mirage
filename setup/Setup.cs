@@ -9,18 +9,18 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("Sublime Mirage 安装程序")]
 [assembly:AssemblyProduct("Sublime Mirage")]
-[assembly:AssemblyVersion("1.9.0.0")]
-[assembly:AssemblyFileVersion("1.9.0.0")]
+[assembly:AssemblyVersion("2.0.0.0")]
+[assembly:AssemblyFileVersion("2.0.0.0")]
 
 namespace MirageSetup
 {
-    internal enum ScreenMode { Select, Manage, Restore, Progress, Done, Error, Help }
+    internal enum ScreenMode { Select, Manage, Components, Restore, Progress, Done, Error, Help }
 
     internal sealed partial class Setup : MirageWindow
     {
         readonly Profile profile;
         readonly float scale;
-        internal Choice full,theme,primary,back,change,help,launch,repair,switchMode,remove;
+        internal Choice light,theme,components,primary,back,change,help,launch,repair,switchMode,remove;
         internal ScreenMode page;
         internal bool appearance,restoring,started;
         internal string message="",stage="";
@@ -43,7 +43,7 @@ namespace MirageSetup
             MaximizeBox=false; DoubleBuffered=true;
             ClientSize=new Size(Px(860),Px(536));
             BackColor=Art.Bg;
-            full=Add("mode","完整体验","全部外观美化、自动换行、编码转换、手动补全与格式化",322,105,500,82,()=>Choose(false));
+            light=Add("mode","轻量体验","",322,105,500,82,()=>Choose(false));
             theme=Add("theme","仅外观","应用全部外观美化，保留原有编辑习惯和语言服务设置",322,198,500,82,()=>Choose(true));
             help=Add("link","","",701,332,121,32,HelpClick);
             change=Add("link","更改目录","",728,376,94,32,ChangeFolder);
@@ -51,6 +51,7 @@ namespace MirageSetup
                 Choose(!profile.IsAppearance);
                 SetPage(ScreenMode.Select);
             });
+            components=Add("back","可选组件","管理格式化工具和 LSP",696,122,108,36,OpenComponents);
             repair=Add("repair","修复双击打开","",492,256,160,42,RepairOpening);
             remove=Add("restore","卸载并还原","",662,256,160,42,()=>SetPage(ScreenMode.Restore));
             launch=Add("check","完成后启动 Sublime Text","自动打开编辑器，联网安装插件",319,462,230,41,ToggleLaunch);
@@ -79,8 +80,8 @@ namespace MirageSetup
         internal void Choose(bool value)
         {
             appearance=value;
-            full.Selected=!value; theme.Selected=value;
-            full.AccessibleName=full.Text+(!value?"，已选":"");
+            light.Selected=!value; theme.Selected=value;
+            light.AccessibleName=light.Text+(!value?"，已选":"");
             theme.AccessibleName=theme.Text+(value?"，已选":"");
             if(profile.Installed && page==ScreenMode.Select)UpdatePrimary();
             Invalidate(true);
@@ -106,13 +107,13 @@ namespace MirageSetup
                 case Requirement.Running:status="请保存文件并退出所有 Sublime Text 窗口";action="";break;
                 default:status=profile.Installed?"已找到安装记录和配置备份":"Sublime Text 配置和 Package Control 已就绪";action="";break;
             }
-            full.Text=profile.Installed?(profile.IsAppearance?"完整体验":"完整体验  ·  当前"):
-                (profile.RecommendAppearance?"完整体验":"完整体验  ·  推荐");
-            theme.Text=profile.Installed?(profile.IsAppearance?"仅外观  ·  当前":"仅外观"):
-                (profile.RecommendAppearance?"仅外观  ·  推荐":"仅外观");
+            light.Text=profile.Installed?(profile.IsAppearance?"轻量体验":profile.ModeLabel+"  ·  当前"):"轻量体验  ·  推荐";
+            light.Description=light.AccessibleDescription=profile.HasLsp?
+                "已启用语言服务。切换到仅外观时关闭 Mirage 管理的 LSP":"专注阅读、手动补全与格式化，默认不启用 LSP";
+            theme.Text=profile.Installed && profile.IsAppearance?"仅外观  ·  当前":"仅外观";
             if(profile.Installed || selectionRoot!=profile.Root){
                 selectionRoot=profile.Root;
-                Choose(profile.Installed?profile.IsAppearance:profile.RecommendAppearance);
+                Choose(profile.Installed && profile.IsAppearance);
             }
             if(profile.Newer)status="已安装更高版本，请使用对应版本的安装程序。";
             SetPage(profile.Installed?ScreenMode.Manage:ScreenMode.Select);
@@ -123,10 +124,13 @@ namespace MirageSetup
             page=next;
             bool manage=page==ScreenMode.Manage;
             bool home=page==ScreenMode.Select || manage || page==ScreenMode.Restore;
-            full.Visible=theme.Visible=page==ScreenMode.Select;
+            light.Visible=theme.Visible=page==ScreenMode.Select;
             change.Visible=home && (!profile.Installed || manage);
             bool canRepair=profile.Editor!=null;
             repair.Visible=manage && canRepair;
+            components.Visible=manage && profile.SameVersion && !profile.IsAppearance;
+            components.Enabled=profile.CanManageComponents;
+            foreach(var row in componentRows)row.Visible=page==ScreenMode.Components;
             if(manage){
                 switchMode.Width=Px(canRepair?160:245);
                 remove.Width=switchMode.Width;
@@ -162,6 +166,7 @@ namespace MirageSetup
                 else label=profile.MissingManager?"下载并安装":"开始安装";
             }
             if(page==ScreenMode.Error || page==ScreenMode.Help)label="返回并检测";
+            if(page==ScreenMode.Components)label="返回管理";
             primary.Text=primary.AccessibleName=label;
         }
 
@@ -174,7 +179,7 @@ namespace MirageSetup
         void GoBack()
         {
             if(page==ScreenMode.Progress)return;
-            if(page==ScreenMode.Help || page==ScreenMode.Error ||
+            if(page==ScreenMode.Help || page==ScreenMode.Error || page==ScreenMode.Components ||
                 (profile.Installed && (page==ScreenMode.Select || page==ScreenMode.Restore))){ Rescan();return; }
             Close();
         }
@@ -243,6 +248,13 @@ namespace MirageSetup
             }else message+=" "+result;
         }
 
+        // Preserve an explicitly enabled 2.x LSP during repair. Pre-2.0 full installs migrate to light.
+        internal string InstallMode {get {
+            if(page==ScreenMode.Restore)return "uninstall";
+            return (profile.Installed?"update-":"")+(appearance?"appearance":
+                profile.HasLsp && profile.SameVersion?"full":"light");
+        }}
+
         async void Next()
         {
             if(page==ScreenMode.Progress)return;
@@ -250,17 +262,17 @@ namespace MirageSetup
             bool installPage=page==ScreenMode.Select || page==ScreenMode.Restore || page==ScreenMode.Manage;
             var old=profile.Need;
             string oldRoot=profile.Root, oldEditor=profile.Editor;
-            bool wasInstalled=profile.Installed, oldMode=profile.IsAppearance;
+            bool wasInstalled=profile.Installed, oldMode=profile.IsAppearance, oldLsp=profile.HasLsp;
             var oldVersion=profile.InstalledVersion;
             try{
                 profile.Scan();
-                if(!installPage || profile.Newer || oldVersion!=profile.InstalledVersion || oldMode!=profile.IsAppearance ||
+                if(!installPage || profile.Newer || oldVersion!=profile.InstalledVersion || oldMode!=profile.IsAppearance || oldLsp!=profile.HasLsp ||
                     wasInstalled!=profile.Installed || old!=profile.Need || oldRoot!=profile.Root || oldEditor!=profile.Editor || !profile.CanProceed){
                     RefreshStatus();return;
                 }
                 restoring=page==ScreenMode.Restore;
                 maintaining=wasInstalled && !restoring;
-                string mode=restoring?"uninstall":(maintaining?"update-":"")+(appearance?"appearance":"full");
+                string mode=InstallMode;
                 bool autoStart=launch.Visible && launch.Selected;
                 started=false;
                 stage="正在准备安装文件";percent=0;

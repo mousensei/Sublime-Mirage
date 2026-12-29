@@ -30,6 +30,7 @@ ALLOWED = {
     ".cs",
     ".manifest",
     ".md",
+    ".html",
     ".txt",
     ".json",
     ".py",

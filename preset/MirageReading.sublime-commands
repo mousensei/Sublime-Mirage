@@ -1,0 +1,6 @@
+[
+    { "caption": "Sublime Mirage：格式化当前文件 (Format File)", "command": "mirage_format" },
+    { "caption": "Sublime Mirage：跳转到文件内定义 (Local Definition)", "command": "mirage_goto_definition" },
+    { "caption": "Sublime Mirage：当前文件大纲 (Symbols)", "command": "show_overlay", "args": {"overlay": "goto", "text": "@"} },
+    { "caption": "Sublime Mirage：切换自动换行 (Word Wrap)", "command": "toggle_setting", "args": {"setting": "word_wrap"} }
+]

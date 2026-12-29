@@ -594,6 +594,7 @@ def context_tree(window, view, event):
             if cmd in (
                 "open_context_url",
                 "goto_definition",
+                "mirage_goto_definition",
                 "toggle_inline_diff",
                 "revert_hunk",
             ) or cmd.startswith("lsp_"):
@@ -608,6 +609,14 @@ def context_tree(window, view, event):
         return rows
 
     entries = menu_source("Context.sublime-menu")
+    if sublime.load_settings(WINDOW_SETTINGS).get("reading", False):
+        # Do not mutate cached menu contributions shared with other views.
+        entries = [item for item in entries if item.get("command") not in
+                   ("goto_definition", "lsp_format", "lsp_format_document")]
+        if not view.is_read_only():
+            entries.append({"command": "mirage_format", "caption": "格式化当前文件"})
+        if view.substr(view.word(point)).strip():
+            entries.append({"command": "mirage_goto_definition", "caption": "跳转到文件内定义"})
     return build(entries), commands
 
 

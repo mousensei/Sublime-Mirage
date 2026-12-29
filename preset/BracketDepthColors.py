@@ -1,6 +1,7 @@
 """Persistent per-delimiter depth colors for Ayu Mirage in Sublime Text."""
 
 import re
+from itertools import islice
 
 import sublime
 import sublime_plugin
@@ -11,20 +12,76 @@ PARTNER = {")": "(", "]": "[", "}": "{"}
 SCOPES = tuple("bracketdepth.level%d" % n for n in range(6))
 FLAGS = sublime.DRAW_NO_OUTLINE | sublime.HIDE_ON_MINIMAP | sublime.NO_UNDO
 SKIP = "comment, string, constant.character.escape"
+TAG = "mirage.comment.tag"
+FOCUS = "mirage.pair"
+UNMATCHED = "mirage.unmatched"
+TAGS = re.compile(r"\b(?:TODO|FIXME|NOTE)\b", re.ASCII)
+MAX_TAG_SIZE = 512 * 1024
+MAX_TAGS = 2048
 active = False
 pending = {}
 rendered = {}
+focused = {}
+suppressed = set()
+
+
+def native_matching(view, enable):
+    # Erasing the temporary override respects the user's actual preference.
+    vid = view.id()
+    settings = view.settings()
+    if enable and vid in suppressed:
+        suppressed.remove(vid)
+        if settings.get("match_brackets") is False:
+            settings.erase("match_brackets")
+    elif not enable and settings.get("match_brackets"):
+        settings.set("match_brackets", False)
+        suppressed.add(vid)
+
+
+def focus(view, refresh=False):
+    vid = view.id()
+    record = rendered.get(vid)
+    target = None
+    if record and record[1] and record[0][0] == view.change_count() and len(view.sel()) == 1:
+        links = record[1]
+        caret = view.sel()[0].b
+        for point in (caret, caret - 1):
+            if point in links:
+                other = links[point]
+                target = (point,) if other is None else tuple(sorted((point, other)))
+                break
+    previous = focused.get(vid)
+    if not refresh and previous == target:
+        return
+    if previous:
+        view.erase_regions(FOCUS if len(previous) == 2 else UNMATCHED)
+        focused.pop(vid)
+    if target:
+        key = FOCUS if len(target) == 2 else UNMATCHED
+        spans = [sublime.Region(pos, pos + 1) for pos in target]
+        view.add_regions(key, spans, key, "", FLAGS | sublime.DRAW_SOLID_UNDERLINE)
+        focused[vid] = target
+
+
+def comment_tags(view, source):
+    if len(source) > MAX_TAG_SIZE or not any(tag in source for tag in ("TODO", "FIXME", "NOTE")):
+        return []
+    return [sublime.Region(m.start(), m.end()) for m in islice(TAGS.finditer(source), MAX_TAGS)
+            if view.match_selector(m.start(), "comment")]
 
 
 def clear(view):
-    for scope in SCOPES:
+    for scope in SCOPES + (TAG, FOCUS, UNMATCHED):
         view.erase_regions(scope)
     rendered.pop(view.id(), None)
+    focused.pop(view.id(), None)
+    native_matching(view, True)
 
 
 # Bound memory and selector calls on minified and generated files.
 MAX_SIZE = 4 * 1024 * 1024
 MAX_MARKS = 50000
+MAX_LINE = 128 * 1024
 
 
 def sparse_positions(source):
@@ -39,7 +96,7 @@ def sparse_positions(source):
     return positions
 
 
-def pairs(source, skip, cancelled):
+def pairs(source, skip, cancelled, links=None):
     """Only properly nested pairs, depth counted per delimiter family."""
     if cancelled():
         return None
@@ -61,6 +118,8 @@ def pairs(source, skip, cancelled):
             return None
         if skip(pos):
             continue
+        if links is not None:
+            links[pos] = None
         ch = source[pos]
         if ch in depth:
             stack.append((ch, pos, len(marks)))
@@ -68,6 +127,9 @@ def pairs(source, skip, cancelled):
             marks.append(None)
         elif stack and stack[-1][0] == PARTNER[ch]:
             left, start, index = stack.pop()
+            if links is not None:
+                links[start] = pos
+                links[pos] = start
             depth[left] -= 1
             level = depth[left] % len(SCOPES)
             marks[index] = (start, level)
@@ -117,25 +179,28 @@ def colorize(view, stamp):
     if view.is_loading():
         return
     state = version(view)
+    if vid in rendered and rendered[vid][0] == state:
+        return
     if (
         view.element()
         or view.settings().get("is_widget")
         or not state[2].endswith("ayu-mirage.sublime-color-scheme")
         or not 0 < view.size() <= MAX_SIZE
+        or any(view.line(p).size() >= MAX_LINE for p in range(MAX_LINE - 1, view.size(), MAX_LINE))
     ):
         if vid in rendered:
             clear(view)
-        return
-    if rendered.get(vid) == state:
         return
 
     def stale():
         return not active or vid in pending or not view.is_valid() or state != version(view)
 
     source = view.substr(sublime.Region(0, view.size()))
-    marks = pairs(source, scope_filter(view, len(source)), stale)
+    links = {}
+    marks = pairs(source, scope_filter(view, len(source)), stale, links)
     if marks is None or stale():
         return
+    tags = comment_tags(view, source)
     buckets = [[] for scope in SCOPES]
     for pos, level in marks:
         buckets[level].append(sublime.Region(pos, pos + 1))
@@ -148,7 +213,13 @@ def colorize(view, stamp):
                 view.add_regions(scope, regions, scope, "", FLAGS)
             else:
                 view.erase_regions(scope)
-        rendered[vid] = state
+        if tags:
+            view.add_regions(TAG, tags, TAG, "", FLAGS)
+        else:
+            view.erase_regions(TAG)
+        native_matching(view, not links)
+        rendered[vid] = (state, links)
+        focus(view, refresh=True)
 
     sublime.set_timeout(apply)
 
@@ -174,6 +245,10 @@ class BracketDepthColorsListener(sublime_plugin.EventListener):
         if command_name in ("set_file_type", "set_syntax"):
             schedule(view, 100)
 
+    def on_selection_modified(self, view):
+        if view.id() in rendered:
+            focus(view)
+
     def on_modified(self, view):
         schedule(view, 100 if view.size() < 120000 else 450)
 
@@ -189,6 +264,8 @@ class BracketDepthColorsListener(sublime_plugin.EventListener):
     def on_close(self, view):
         pending.pop(view.id(), None)
         rendered.pop(view.id(), None)
+        focused.pop(view.id(), None)
+        suppressed.discard(view.id())
 
 
 def plugin_loaded():

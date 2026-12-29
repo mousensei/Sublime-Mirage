@@ -13,13 +13,19 @@ py -3.12 -m venv .venv
 Get-FileHash .\build\*.zip, .\build\Sublime-Mirage-Setup.exe -Algorithm SHA256
 ```
 
-图形安装器使用 Windows 自带的 .NET Framework 4.x 编译器生成。测试会在构建目录创建独立配置，渲染界面并实际执行两种安装和还原。
+图形安装器使用 Windows 自带的 .NET Framework 4.x 编译器生成。测试会在构建目录创建独立配置，渲染界面并验证轻量体验、仅外观、启用和禁用 LSP、修复与还原。
 
-The GUI uses the Windows .NET Framework C# compiler. The checks render the installer and exercise both profiles in a temporary data root under the build directory.
+The GUI uses the Windows .NET Framework C# compiler. The checks render the installer and exercise both profiles, LSP toggling, repair and restore in a temporary data root under the build directory.
 
 构建 Windows 安装包时，release.py 会下载并校验 Ayu 6.2.1。离线构建可预先把上游标签的 ZIP 放在 build/ayu-v6.2.1.zip。仅发布校验清单中的三个文件与清单本身。
 
 The Windows build downloads the pinned Ayu tag and verifies its SHA-256. For offline builds, cache the upstream archive as build/ayu-v6.2.1.zip. Publish only the three files listed in SHA256SUMS.txt and the checksum file itself.
+
+### 格式化集成测试 / Formatter integration
+
+运行单元测试前可设置 `MIRAGE_TOOL_FIXTURES`，指向按 [CATALOG](../preset/CompactFrameSupport/mirage_tools.py) 原始文件名保存的 Windows x64 工具包和所有依赖归档。Windows PATH 中需要 Node.js 18+。在 Linux 上还需在同一目录准备可执行的 `ruff`、`biome` 和 `clang-format`，并安装 Node.js 18+。未设置该变量时将跳过真实工具测试。集成测试离线验证校验值、解包、各语言重复格式化、无效输入和移除。JSON 用独立的内置格式化测试覆盖。
+
+Set `MIRAGE_TOOL_FIXTURES` to a directory containing all pinned Windows archives and dependencies under their original filenames. Supply Node.js 18+ on PATH. Linux runs also require native executables named `ruff`, `biome` and `clang-format` in the fixture directory. Without the variable the offline tool integration test is skipped. JSON has separate built-in tests.
 
 ### 组件下载测试 / Download checks
 
@@ -43,6 +49,8 @@ Commit the source tree with README.md at its root. Exclude local profiles, sessi
 - `mirage.py` — 安装、冲突检测与撤销 / installer, conflict checks and rollback
 - `preset/CompactWindowFrame.py` — 窗口状态和菜单 / frame lifecycle and menu commands
 - `preset/CompactFrameSupport/` — Windows 助手与图片 / Windows helper and textures
+- `preset/MirageReading.py` — 单文件阅读与导航 / single-file reading and navigation
+- `preset/MirageFormat.py` — 手动格式化与缓冲区保护 / manual formatting and buffer guards
 - `preset/BracketDepthColors.py` — 配对与着色 / matching and coloring
 - `preset/MirageRoundEnd.py`、`preset/MirageSavePrompt.py` — 圆角光标和保存提示 / rounded carets and save prompt
 - MirageLauncher.py、launcher.py、MirageOpen.cs — 开始菜单启动器和可选的双击启动器 / Start menu and optional file launchers, built locally with the editor’s own icons
