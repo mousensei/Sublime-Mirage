@@ -163,7 +163,19 @@ class GuiChecks
             data.Editor="sublime_text.exe";
             win.RefreshStatus();
             Check(win.page==ScreenMode.Manage && win.primary.Text=="立即更新","legacy maintenance");
+            Check(win.switchMode.Width==win.repair.Width && win.repair.Width==win.remove.Width &&
+                win.repair.Left-win.switchMode.Right==win.remove.Left-win.repair.Right &&
+                win.repair.Left>win.switchMode.Right,"even maintenance buttons");
             Picture(win,"manage");
+            using(var large=new Setup(data,1.5f))Picture(large,"manage-large");
+            data.Editor=null;
+            win.RefreshStatus();
+            Check(win.switchMode.Width==win.remove.Width && win.remove.Left-win.switchMode.Right==10 &&
+                win.remove.Right==822,"two maintenance buttons");
+            Picture(win,"manage-pair");
+            data.Editor="sublime_text.exe";
+            win.RefreshStatus();
+            Check(win.switchMode.Width==win.repair.Width,"repair button restored");
             win.Choose(true);win.SetPage(ScreenMode.Select);Picture(win,"switch");
             Check(win.primary.Text=="更新并切换" && win.primary.Enabled,"switch");
             win.Choose(false);

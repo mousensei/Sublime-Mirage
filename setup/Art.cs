@@ -147,7 +147,28 @@ namespace MirageSetup
             Art.Init(g,ScaleFactor);
             float w=Width/ScaleFactor,h=Height/ScaleFactor;
             Color edge=Focused && ShowFocusCues ? Art.Blue : Color.Transparent;
-            if(Kind=="folder"){
+            if(Kind=="switch" || Kind=="repair" || Kind=="restore"){
+                bool hot=Enabled && Hover;
+                Color accent=!Enabled?Art.Soft:Kind=="restore"?Art.C(0xffaa94):Art.Blue;
+                Art.Box(g,1,1,w-2,h-2,7,hot?Art.C(0x303849):Art.Bg,
+                    edge.A>0?edge:hot?accent:Art.Stroke);
+                // Center the icon and its caption as one unit at every DPI.
+                float x=(w-Text.Length*14-26)/2, y=h/2;
+                var state=g.Save();
+                g.TranslateTransform(x+8,y);
+                if(Kind=="switch"){
+                    Art.Line(g,accent,1.5f,-7,-3,7,-3,3,-7);
+                    Art.Line(g,accent,1.5f,7,3,-7,3,-3,7);
+                }else if(Kind=="repair"){
+                    Art.Box(g,-5.5f,-8,11,16,5,Color.Transparent,accent);
+                    Art.Line(g,accent,1.6f,0,-4,0,-1);
+                }else{
+                    using(var pen=new Pen(accent,1.5f))g.DrawArc(pen,-6.5f,-6.5f,13,13,145,-296);
+                    Art.Line(g,accent,1.5f,-7,-7,-7,-2,-2,-2);
+                }
+                g.Restore(state);
+                Art.Label(g,Text,x+24,0,w-x-24,h,14,!Enabled?Art.Soft:hot?accent:Art.Text);
+            }else if(Kind=="folder"){
                 Art.Box(g,1,1,w-2,h-2,6,Hover?Art.C(0x323949):Art.Panel,edge);
                 Art.Line(g,Art.Gold,1.5f,14,24,14,12,20,12,22,14,30,14,30,24,14,24);
                 Art.Label(g,Text,42,0,w-76,h,14,Art.Text);

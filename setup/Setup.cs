@@ -47,12 +47,12 @@ namespace MirageSetup
             theme=Add("theme","仅外观","应用全部外观美化，保留原有编辑习惯和语言服务设置",322,198,500,82,()=>Choose(true));
             help=Add("link","","",701,332,121,32,HelpClick);
             change=Add("link","更改目录","",728,376,94,32,ChangeFolder);
-            repair=Add("link","修复双击打开","",467,249,145,37,RepairOpening);
-            switchMode=Add("link","切换安装模式","",322,249,140,37,()=>{
+            switchMode=Add("switch","切换安装模式","",322,256,160,42,()=>{
                 Choose(!profile.IsAppearance);
                 SetPage(ScreenMode.Select);
             });
-            remove=Add("link","卸载并还原","",685,249,137,37,()=>SetPage(ScreenMode.Restore));
+            repair=Add("repair","修复双击打开","",492,256,160,42,RepairOpening);
+            remove=Add("restore","卸载并还原","",662,256,160,42,()=>SetPage(ScreenMode.Restore));
             launch=Add("check","完成后启动 Sublime Text","自动打开编辑器，联网安装插件",319,462,230,41,ToggleLaunch);
             launch.AccessibleRole=AccessibleRole.CheckButton;
             ToggleLaunch();
@@ -125,7 +125,13 @@ namespace MirageSetup
             bool home=page==ScreenMode.Select || manage || page==ScreenMode.Restore;
             full.Visible=theme.Visible=page==ScreenMode.Select;
             change.Visible=home && (!profile.Installed || manage);
-            repair.Visible=manage && profile.Editor!=null;
+            bool canRepair=profile.Editor!=null;
+            repair.Visible=manage && canRepair;
+            if(manage){
+                switchMode.Width=Px(canRepair?160:245);
+                remove.Width=switchMode.Width;
+                remove.Left=Px(822)-remove.Width;
+            }
             switchMode.Visible=remove.Visible=manage;
             switchMode.Enabled=remove.Enabled=repair.Enabled=profile.CanProceed && !profile.Newer;
             launch.Visible=page==ScreenMode.Select && !profile.Installed && (profile.Editor!=null || profile.Need==Requirement.Editor);
